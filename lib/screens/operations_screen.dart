@@ -1,0 +1,1101 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+import 'package:go_router/go_router.dart';
+
+import '../features/auth/auth_controller.dart';
+import '../services/bakery_service.dart';
+import 'admin_dashboard_panel.dart';
+import '../theme/theme.dart';
+import '../widgets/status_pill.dart';
+
+enum OperationsTab { dashboard, orders, menu, stock }
+
+class OperationsScreen extends ConsumerStatefulWidget {
+  const OperationsScreen({super.key, required this.initialTab});
+
+  final OperationsTab initialTab;
+
+  @override
+  ConsumerState<OperationsScreen> createState() => _OperationsScreenState();
+}
+
+class _OperationsScreenState extends ConsumerState<OperationsScreen>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabs;
+  late final bool _isAdmin;
+  late final List<OperationsTab> _availableTabs;
+
+  @override
+  void initState() {
+    super.initState();
+    _isAdmin = ref.read(authControllerProvider).role == UserRole.admin;
+    _availableTabs = _isAdmin
+        ? [
+            OperationsTab.dashboard,
+            OperationsTab.orders,
+            OperationsTab.menu,
+          ]
+        : [OperationsTab.orders, OperationsTab.stock];
+    final requestedIndex = _availableTabs.indexOf(widget.initialTab);
+    _tabs = TabController(
+      length: _availableTabs.length,
+      initialIndex: requestedIndex < 0 ? 0 : requestedIndex,
+      vsync: this,
+    );
+  }
+
+  @override
+  void dispose() {
+    _tabs.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tabNames = _availableTabs.map((tab) {
+      switch (tab) {
+        case OperationsTab.dashboard:
+          return const Tab(
+              icon: Icon(Icons.insights_outlined), text: 'Overview');
+        case OperationsTab.orders:
+          return const Tab(
+              icon: Icon(Icons.receipt_long_outlined), text: 'Orders');
+        case OperationsTab.menu:
+          return const Tab(icon: Icon(Icons.cake_outlined), text: 'Catalog');
+        case OperationsTab.stock:
+          return const Tab(
+              icon: Icon(Icons.inventory_2_outlined), text: 'Stock');
+      }
+    }).toList();
+    return Scaffold(
+      appBar: AppBar(
+        leading: IconButton(
+          tooltip: 'Back to storefront',
+          onPressed: () => context.go('/'),
+          icon: const Icon(Icons.storefront_outlined),
+        ),
+        title: const Text('Bakery Operations'),
+        bottom: TabBar(controller: _tabs, tabs: tabNames),
+      ),
+      body: TabBarView(
+        controller: _tabs,
+        children: [
+          for (final tab in _availableTabs)
+            switch (tab) {
+              OperationsTab.dashboard => const AdminDashboardPanel(),
+              OperationsTab.orders => _OrdersPanel(activeOnly: !_isAdmin),
+              OperationsTab.menu => const _MenuPanel(),
+              OperationsTab.stock => const _StockPanel(),
+            },
+        ],
+      ),
+    );
+  }
+}
+
+const _orderStatuses = [
+  'Pending',
+  'Received',
+  'Preparing',
+  'Ready',
+  'Out for delivery',
+  'Completed',
+  'Cancelled',
+];
+const _staffOrderStatuses = [
+  'Pending',
+  'Received',
+  'Preparing',
+  'Ready',
+  'Out for delivery',
+  'Completed',
+];
+
+class _OrdersPanel extends ConsumerStatefulWidget {
+  const _OrdersPanel({required this.activeOnly});
+
+  final bool activeOnly;
+
+  @override
+  ConsumerState<_OrdersPanel> createState() => _OrdersPanelState();
+}
+
+class _OrdersPanelState extends ConsumerState<_OrdersPanel> {
+  final _searchController = TextEditingController();
+  List<BakeryOrder> _orders = const [];
+  String _statusFilter = 'All statuses';
+  bool _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadOrders();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadOrders() async {
+    final service = ref.read(bakeryServiceProvider);
+    if (service == null) {
+      setState(() {
+        _loading = false;
+        _error = 'Connect Supabase to manage bakery orders.';
+      });
+      return;
+    }
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final orders = await service.fetchOrders(activeOnly: widget.activeOnly);
+      if (mounted) setState(() => _orders = orders);
+    } catch (error) {
+      if (mounted) setState(() => _error = friendlyServiceError(error));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _setStatus(BakeryOrder order, String status) async {
+    final service = ref.read(bakeryServiceProvider);
+    if (service == null) return;
+    try {
+      await service.updateOrderStatus(order.id, status);
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+              SnackBar(content: Text('Order #${order.id}: $status')));
+      }
+      await _loadOrders();
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(friendlyServiceError(error))),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final query = _searchController.text.trim().toLowerCase();
+    final filtered = _orders.where((order) {
+      final matchesStatus =
+          _statusFilter == 'All statuses' || order.status == _statusFilter;
+      final matchesCustomer = query.isEmpty ||
+          order.customerName.toLowerCase().contains(query) ||
+          order.id.toString().contains(query) ||
+          (order.customerPhone?.toLowerCase().contains(query) ?? false);
+      return matchesStatus && matchesCustomer;
+    }).toList();
+
+    return Padding(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      child: Column(
+        children: [
+          Wrap(
+            spacing: AppSpacing.md,
+            runSpacing: AppSpacing.md,
+            children: [
+              SizedBox(
+                width: 300,
+                child: TextField(
+                  controller: _searchController,
+                  onChanged: (_) => setState(() {}),
+                  decoration: const InputDecoration(
+                    labelText: 'Search customer or order',
+                    prefixIcon: Icon(Icons.search),
+                  ),
+                ),
+              ),
+              SizedBox(
+                width: 210,
+                child: DropdownButtonFormField<String>(
+                  initialValue: _statusFilter,
+                  decoration: const InputDecoration(labelText: 'Status'),
+                  items: [
+                    'All statuses',
+                    ...(widget.activeOnly
+                        ? _staffOrderStatuses
+                        : _orderStatuses),
+                  ]
+                      .map((status) => DropdownMenuItem(
+                            value: status,
+                            child: Text(status),
+                          ))
+                      .toList(),
+                  onChanged: (value) =>
+                      setState(() => _statusFilter = value ?? 'All statuses'),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Refresh orders',
+                onPressed: _loading ? null : _loadOrders,
+                icon: const Icon(Icons.refresh),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          Expanded(
+            child: _loading
+                ? const Center(child: CircularProgressIndicator())
+                : _error != null
+                    ? _PanelMessage(message: _error!, onRetry: _loadOrders)
+                    : filtered.isEmpty
+                        ? const _PanelMessage(
+                            message: 'No orders match your search.',
+                          )
+                        : RefreshIndicator(
+                            onRefresh: _loadOrders,
+                            child: ListView.separated(
+                              itemCount: filtered.length,
+                              separatorBuilder: (_, __) =>
+                                  const SizedBox(height: AppSpacing.md),
+                              itemBuilder: (context, index) => _OrderAdminCard(
+                                order: filtered[index],
+                                availableStatuses: widget.activeOnly
+                                    ? _staffOrderStatuses
+                                    : _orderStatuses,
+                                onStatusChanged: (status) =>
+                                    _setStatus(filtered[index], status),
+                                onInspect: () =>
+                                    _showOrderDetails(filtered[index]),
+                              ),
+                            ),
+                          ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showOrderDetails(BakeryOrder order) {
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Order #${order.id}'),
+        content: SizedBox(
+          width: 480,
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('Customer: ${order.customerName}'),
+                if (order.customerPhone?.isNotEmpty ?? false)
+                  Text('Phone: ${order.customerPhone}'),
+                if (order.customerAddress?.isNotEmpty ?? false)
+                  Text('Address: ${order.customerAddress}'),
+                Text(
+                  'Placed: ${DateFormat('MMM d, yyyy · h:mm a').format(order.createdAt.toLocal())}',
+                ),
+                if (order.deliveryDate != null)
+                  Text(
+                    'Scheduled: ${order.deliveryDate}${order.deliveryTime == null ? '' : ' · ${order.deliveryTime}'}',
+                  ),
+                Text('Payment: ${_paymentLabel(order.paymentMethod)}'),
+                const Divider(height: AppSpacing.xl),
+                for (final item in order.items)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                    child: Row(
+                      children: [
+                        Expanded(
+                            child: Text('${item.quantity} × ${item.name}')),
+                        Text(_money(item.total)),
+                      ],
+                    ),
+                  ),
+                const Divider(height: AppSpacing.xl),
+                Text('Total: ${_money(order.total)}',
+                    style: Theme.of(context).textTheme.titleMedium),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _OrderAdminCard extends StatelessWidget {
+  const _OrderAdminCard({
+    required this.order,
+    required this.availableStatuses,
+    required this.onStatusChanged,
+    required this.onInspect,
+  });
+
+  final BakeryOrder order;
+  final List<String> availableStatuses;
+  final ValueChanged<String> onStatusChanged;
+  final VoidCallback onInspect;
+
+  @override
+  Widget build(BuildContext context) => Card(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: AppSpacing.md,
+                runSpacing: AppSpacing.md,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Order #${order.id}',
+                          style: Theme.of(context).textTheme.titleMedium),
+                      Text(
+                        '${order.customerName} · ${DateFormat('MMM d, yyyy · h:mm a').format(order.createdAt.toLocal())}',
+                        style: AppText.muted,
+                      ),
+                    ],
+                  ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      StatusPill(order.status),
+                      const SizedBox(width: AppSpacing.md),
+                      Text(_money(order.total), style: AppText.price),
+                    ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.md),
+              Text(
+                order.items
+                    .map((item) => '${item.quantity} × ${item.name}')
+                    .join('  ·  '),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: AppSpacing.md),
+              Wrap(
+                spacing: AppSpacing.md,
+                runSpacing: AppSpacing.sm,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: onInspect,
+                    icon: const Icon(Icons.visibility_outlined),
+                    label: const Text('Details'),
+                  ),
+                  SizedBox(
+                    width: 200,
+                    child: DropdownButtonFormField<String>(
+                      initialValue: order.status,
+                      decoration: const InputDecoration(
+                        labelText: 'Update status',
+                        isDense: true,
+                      ),
+                      items: availableStatuses
+                          .map((status) => DropdownMenuItem(
+                                value: status,
+                                child: Text(status),
+                              ))
+                          .toList(),
+                      onChanged: (value) {
+                        if (value != null && value != order.status) {
+                          onStatusChanged(value);
+                        }
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      );
+}
+
+class _StockPanel extends ConsumerStatefulWidget {
+  const _StockPanel();
+
+  @override
+  ConsumerState<_StockPanel> createState() => _StockPanelState();
+}
+
+class _StockPanelState extends ConsumerState<_StockPanel> {
+  List<MenuProduct> _products = const [];
+  bool _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadStock();
+  }
+
+  Future<void> _loadStock() async {
+    final service = ref.read(bakeryServiceProvider);
+    if (service == null) {
+      setState(() {
+        _loading = false;
+        _error = 'Connect Supabase to update stock.';
+      });
+      return;
+    }
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final products = await service.fetchManageMenu();
+      if (mounted) setState(() => _products = products);
+    } catch (error) {
+      if (mounted) setState(() => _error = friendlyServiceError(error));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _editQuantity(MenuProduct product) async {
+    final quantity = await showDialog<int>(
+      context: context,
+      builder: (context) =>
+          _StockQuantityEditor(initialQuantity: product.stockQuantity),
+    );
+    if (quantity == null) return;
+    final service = ref.read(bakeryServiceProvider);
+    if (service == null) return;
+    try {
+      await service.updateStock(
+        id: product.id,
+        quantity: quantity,
+        availability: product.availability,
+      );
+      await _loadStock();
+      if (mounted) _showMessage('Stock count updated.');
+    } catch (error) {
+      if (mounted) _showMessage(friendlyServiceError(error));
+    }
+  }
+
+  Future<void> _setAvailability(MenuProduct product, bool available) async {
+    final service = ref.read(bakeryServiceProvider);
+    if (service == null) return;
+    try {
+      await service.updateAvailability(product.id, available);
+      await _loadStock();
+      if (mounted) {
+        _showMessage(
+          available
+              ? 'Item is available to order.'
+              : 'Item marked unavailable.',
+        );
+      }
+    } catch (error) {
+      if (mounted) _showMessage(friendlyServiceError(error));
+    }
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Stock updates · ${_products.length} products',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Refresh stock',
+                  onPressed: _loading ? null : _loadStock,
+                  icon: const Icon(Icons.refresh),
+                ),
+              ],
+            ),
+            Text(
+              'Staff can only change stock counts and availability. Product details and catalog actions are admin-only.',
+              style: AppText.muted,
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Expanded(
+              child: _loading
+                  ? const Center(child: CircularProgressIndicator())
+                  : _error != null
+                      ? _PanelMessage(message: _error!, onRetry: _loadStock)
+                      : _products.isEmpty
+                          ? const _PanelMessage(
+                              message: 'No products are in the catalog.',
+                            )
+                          : ListView.separated(
+                              itemCount: _products.length,
+                              separatorBuilder: (_, __) =>
+                                  const SizedBox(height: AppSpacing.sm),
+                              itemBuilder: (context, index) {
+                                final product = _products[index];
+                                return Card(
+                                  child: ListTile(
+                                    title: Text(product.name),
+                                    subtitle: Text(
+                                      '${product.stockQuantity == null ? 'Untracked' : '${product.stockQuantity} units'}${product.stockQuantity != null && product.stockQuantity! < 5 ? ' · Low stock' : ''} · ${product.category}',
+                                    ),
+                                    trailing: Wrap(
+                                      crossAxisAlignment:
+                                          WrapCrossAlignment.center,
+                                      spacing: AppSpacing.sm,
+                                      children: [
+                                        Switch(
+                                          value: product.availability,
+                                          onChanged: (value) =>
+                                              _setAvailability(product, value),
+                                        ),
+                                        IconButton(
+                                          tooltip: 'Update stock count',
+                                          onPressed: () =>
+                                              _editQuantity(product),
+                                          icon: const Icon(
+                                              Icons.edit_note_outlined),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+            ),
+          ],
+        ),
+      );
+}
+
+class _StockQuantityEditor extends StatefulWidget {
+  const _StockQuantityEditor({required this.initialQuantity});
+
+  final int? initialQuantity;
+
+  @override
+  State<_StockQuantityEditor> createState() => _StockQuantityEditorState();
+}
+
+class _StockQuantityEditorState extends State<_StockQuantityEditor> {
+  late final TextEditingController _quantityController;
+
+  @override
+  void initState() {
+    super.initState();
+    _quantityController = TextEditingController(
+      text: widget.initialQuantity?.toString() ?? '0',
+    );
+  }
+
+  @override
+  void dispose() {
+    _quantityController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: const Text('Update stock'),
+        content: TextFormField(
+          controller: _quantityController,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(labelText: 'Units on hand'),
+          validator: (value) {
+            final quantity = int.tryParse(value ?? '');
+            return quantity == null || quantity < 0
+                ? 'Enter a whole number greater than or equal to zero.'
+                : null;
+          },
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final quantity = int.tryParse(_quantityController.text.trim());
+              if (quantity == null || quantity < 0) return;
+              Navigator.pop(context, quantity);
+            },
+            child: const Text('Save stock'),
+          ),
+        ],
+      );
+}
+
+class _MenuPanel extends ConsumerStatefulWidget {
+  const _MenuPanel();
+
+  @override
+  ConsumerState<_MenuPanel> createState() => _MenuPanelState();
+}
+
+class _MenuPanelState extends ConsumerState<_MenuPanel> {
+  List<MenuProduct> _products = const [];
+  List<Map<String, dynamic>> _categories = const [];
+  bool _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadMenu();
+  }
+
+  Future<void> _loadMenu() async {
+    final service = ref.read(bakeryServiceProvider);
+    if (service == null) {
+      setState(() {
+        _loading = false;
+        _error = 'Connect Supabase to manage the menu.';
+      });
+      return;
+    }
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final results = await Future.wait([
+        service.fetchManageMenu(),
+        service.fetchCategories(),
+      ]);
+      if (mounted) {
+        setState(() {
+          _products = results[0] as List<MenuProduct>;
+          _categories = results[1] as List<Map<String, dynamic>>;
+        });
+      }
+    } catch (error) {
+      if (mounted) setState(() => _error = friendlyServiceError(error));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '${_products.length} menu items',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+              IconButton(
+                tooltip: 'Refresh menu',
+                onPressed: _loading ? null : _loadMenu,
+                icon: const Icon(Icons.refresh),
+              ),
+              FilledButton.icon(
+                onPressed: _categories.isEmpty ? null : () => _editProduct(),
+                icon: const Icon(Icons.add),
+                label: const Text('Add item'),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Expanded(
+            child: _loading
+                ? const Center(child: CircularProgressIndicator())
+                : _error != null
+                    ? _PanelMessage(message: _error!, onRetry: _loadMenu)
+                    : _products.isEmpty
+                        ? const _PanelMessage(message: 'Your menu is empty.')
+                        : ListView.separated(
+                            itemCount: _products.length,
+                            separatorBuilder: (_, __) =>
+                                const SizedBox(height: AppSpacing.sm),
+                            itemBuilder: (context, index) => _MenuProductCard(
+                              product: _products[index],
+                              onEdit: () => _editProduct(_products[index]),
+                              onDelete: () => _confirmDelete(_products[index]),
+                              onAvailabilityChanged: (available) =>
+                                  _toggleAvailability(
+                                      _products[index], available),
+                            ),
+                          ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _editProduct([MenuProduct? product]) async {
+    final service = ref.read(bakeryServiceProvider);
+    if (service == null) return;
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (context) => _ProductEditor(
+        service: service,
+        categories: _categories,
+        product: product,
+      ),
+    );
+    if (saved == true) {
+      await _loadMenu();
+      if (mounted) _showMessage('Menu item saved.');
+    }
+  }
+
+  Future<void> _toggleAvailability(
+    MenuProduct product,
+    bool availability,
+  ) async {
+    final service = ref.read(bakeryServiceProvider);
+    if (service == null) return;
+    try {
+      await service.saveProduct(
+        id: product.id,
+        name: product.name,
+        description: product.description,
+        price: product.price,
+        category: product.category,
+        imagePath: product.imagePath,
+        availability: availability,
+        stockQuantity: product.stockQuantity,
+      );
+      await _loadMenu();
+    } catch (error) {
+      if (mounted) _showMessage(friendlyServiceError(error));
+    }
+  }
+
+  Future<void> _confirmDelete(MenuProduct product) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete menu item?'),
+        content: Text('“${product.name}” will be removed from the menu.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Keep item'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    final service = ref.read(bakeryServiceProvider);
+    if (service == null) return;
+    try {
+      await service.deleteProduct(product.id);
+      await _loadMenu();
+      if (mounted) _showMessage('Menu item deleted.');
+    } catch (error) {
+      if (mounted) _showMessage(friendlyServiceError(error));
+    }
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+}
+
+class _MenuProductCard extends StatelessWidget {
+  const _MenuProductCard({
+    required this.product,
+    required this.onEdit,
+    required this.onDelete,
+    required this.onAvailabilityChanged,
+  });
+
+  final MenuProduct product;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
+  final ValueChanged<bool> onAvailabilityChanged;
+
+  @override
+  Widget build(BuildContext context) => Card(
+        child: ListTile(
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.lg,
+            vertical: AppSpacing.sm,
+          ),
+          title: Text(product.name),
+          subtitle: Text(
+            '${product.category} · ${_money(product.price)} · ${product.stockQuantity == null ? 'Untracked' : '${product.stockQuantity} in stock'}${product.availability ? '' : ' · Unavailable'}',
+          ),
+          trailing: Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AppSpacing.xs,
+            children: [
+              Switch(
+                value: product.availability,
+                onChanged: onAvailabilityChanged,
+              ),
+              IconButton(
+                tooltip: 'Edit ${product.name}',
+                onPressed: onEdit,
+                icon: const Icon(Icons.edit_outlined),
+              ),
+              IconButton(
+                tooltip: 'Delete ${product.name}',
+                onPressed: onDelete,
+                icon: const Icon(Icons.delete_outline),
+              ),
+            ],
+          ),
+        ),
+      );
+}
+
+class _ProductEditor extends StatefulWidget {
+  const _ProductEditor({
+    required this.service,
+    required this.categories,
+    this.product,
+  });
+
+  final BakeryService service;
+  final List<Map<String, dynamic>> categories;
+  final MenuProduct? product;
+
+  @override
+  State<_ProductEditor> createState() => _ProductEditorState();
+}
+
+class _ProductEditorState extends State<_ProductEditor> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _name;
+  late final TextEditingController _description;
+  late final TextEditingController _price;
+  late final TextEditingController _stockQuantity;
+  late final TextEditingController _imagePath;
+  late String _category;
+  late bool _available;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final product = widget.product;
+    _name = TextEditingController(text: product?.name ?? '');
+    _description = TextEditingController(text: product?.description ?? '');
+    _price = TextEditingController(text: product?.price.toString() ?? '');
+    _stockQuantity =
+        TextEditingController(text: product?.stockQuantity?.toString() ?? '');
+    _imagePath = TextEditingController(text: product?.imagePath ?? '');
+    _category = product?.category ?? widget.categories.first['name'] as String;
+    _available = product?.availability ?? true;
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _description.dispose();
+    _price.dispose();
+    _stockQuantity.dispose();
+    _imagePath.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() => _saving = true);
+    try {
+      await widget.service.saveProduct(
+        id: widget.product?.id,
+        name: _name.text,
+        description: _description.text,
+        price: double.parse(_price.text),
+        category: _category,
+        imagePath: _imagePath.text,
+        availability: _available,
+        stockQuantity: int.tryParse(_stockQuantity.text.trim()),
+      );
+      if (mounted) Navigator.pop(context, true);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(friendlyServiceError(error))),
+        );
+        setState(() => _saving = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title:
+            Text(widget.product == null ? 'Add menu item' : 'Edit menu item'),
+        content: SizedBox(
+          width: 480,
+          child: SingleChildScrollView(
+            child: Form(
+              key: _formKey,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextFormField(
+                    controller: _name,
+                    decoration: const InputDecoration(labelText: 'Name'),
+                    validator: (value) => (value?.trim().isEmpty ?? true)
+                        ? 'Enter a name.'
+                        : null,
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  TextFormField(
+                    controller: _description,
+                    maxLines: 3,
+                    decoration: const InputDecoration(labelText: 'Description'),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  TextFormField(
+                    controller: _price,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    decoration: const InputDecoration(
+                      labelText: 'Price (₱)',
+                      prefixText: '₱ ',
+                    ),
+                    validator: (value) {
+                      final price = double.tryParse(value ?? '');
+                      return price == null || price <= 0
+                          ? 'Enter a price greater than zero.'
+                          : null;
+                    },
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  TextFormField(
+                    controller: _stockQuantity,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'Stock quantity (leave blank if untracked)',
+                    ),
+                    validator: (value) {
+                      final stock = value?.trim() ?? '';
+                      if (stock.isEmpty) return null;
+                      final quantity = int.tryParse(stock);
+                      return quantity == null || quantity < 0
+                          ? 'Enter a whole number greater than or equal to zero.'
+                          : null;
+                    },
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  DropdownButtonFormField<String>(
+                    initialValue: _category,
+                    decoration: const InputDecoration(labelText: 'Category'),
+                    items: widget.categories
+                        .map((category) => DropdownMenuItem(
+                              value: category['name'] as String,
+                              child: Text(category['label'] as String),
+                            ))
+                        .toList(),
+                    onChanged: (value) {
+                      if (value != null) setState(() => _category = value);
+                    },
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  TextFormField(
+                    controller: _imagePath,
+                    decoration: const InputDecoration(
+                      labelText: 'Image URL or storage path (optional)',
+                    ),
+                  ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Available to order'),
+                    value: _available,
+                    onChanged: (value) => setState(() => _available = value),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: _saving ? null : () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: _saving ? null : _save,
+            child: _saving
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Text('Save'),
+          ),
+        ],
+      );
+}
+
+class _PanelMessage extends StatelessWidget {
+  const _PanelMessage({required this.message, this.onRetry});
+
+  final String message;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(message, textAlign: TextAlign.center, style: AppText.muted),
+            if (onRetry != null) ...[
+              const SizedBox(height: AppSpacing.md),
+              OutlinedButton(
+                onPressed: onRetry,
+                child: const Text('Try again'),
+              ),
+            ],
+          ],
+        ),
+      );
+}
+
+String _money(double amount) => NumberFormat.currency(
+      locale: 'en_PH',
+      symbol: '₱',
+      decimalDigits: amount % 1 == 0 ? 0 : 2,
+    ).format(amount);
+
+String _paymentLabel(String method) {
+  switch (method) {
+    case 'ewallet':
+      return 'E-Wallet';
+    case 'card':
+      return 'Card';
+    default:
+      return 'Cash';
+  }
+}

@@ -1,0 +1,19 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'router/app_router.dart';
+import 'theme/theme.dart';
+
+class MilliesApp extends ConsumerWidget {
+  const MilliesApp({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return MaterialApp.router(
+      title: "Millie's Munchies – Artisan Baked Goods",
+      debugShowCheckedModeBanner: false,
+      theme: AppTheme.light(),
+      routerConfig: ref.watch(routerProvider),
+    );
+  }
+}

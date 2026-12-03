@@ -1,0 +1,45 @@
+name: millies_munchies
+description: Millie's Munchies — artisan baked goods ordering app (Android, iOS, Web).
+publish_to: none
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.5.0 <4.0.0"
+  flutter: ">=3.27.0"   # CardThemeData / DialogThemeData / TabBarThemeData / Color.withValues
+
+# Versions are left as `any` on purpose: they are resolved to the newest compatible
+# release when you run `flutter pub get`. Then lock them in with:
+#     flutter pub upgrade --tighten
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # Backend (Auth, Postgres, Storage) — replaces PHP + MySQL + $_SESSION + uploads/
+  supabase_flutter: ^2.18.3
+
+  # State management (replaces $_SESSION state: auth, cart, checkout)
+  flutter_riverpod: ^3.5.0
+
+  # Navigation (replaces page URLs + navbar.php links, handles deep links on web)
+  go_router: ^18.1.4
+
+  # Fonts: Playfair Display + Poppins from app.css
+  google_fonts: ^9.0.0
+
+  # UI helpers
+  cached_network_image: ^4.0.7   # product photos from Supabase Storage
+  image_picker: ^1.2.4           # payment screenshot (checkout) + admin product photos
+  url_launcher: ^6.3.3           # tel:, mailto:, social links, wa.me (footer/contact)
+  intl: ^0.20.3                   # ₱ currency + date formatting
+  shared_preferences: ^2.5.6     # guest cart persistence (PHP kept it in $_SESSION)
+  fl_chart: ^1.3.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/images/
