@@ -1,4 +1,4 @@
-# Millie's Munchies — Flutter + Supabase
+# Millie — Millie's Munchies (Flutter + Supabase)
 
 Migration of the PHP/MySQL site to Flutter (Android, iOS, Web) on Supabase.
 
