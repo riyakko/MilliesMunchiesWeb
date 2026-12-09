@@ -1,4 +1,4 @@
-package com.example.millies_munchies
+package com.milliesmunchies.app
 
 import io.flutter.embedding.android.FlutterActivity
 
