@@ -46,10 +46,7 @@ abstract final class AppColors {
   static const flashErrorBg = Color(0xFFFDF0F0);
   static const flashErrorFg = Color(0xFF992222);
 
-  /// The warm orange left over in app.css from an older palette (#D4621A). It still
-  /// tints selected states: BYO size/flavor cards, payment options, the product
-  /// category tag, the "Quick View" bar and the delivery notice. It is kept for
-  /// pixel parity. To unify everything on the brown accent, change this one value
-  /// to [accent].
-  static const legacyTint = Color(0xFFD4621A);
+  /// Unified with [accent] so selected states, BYO cards, category tags, and
+  /// delivery notices harmonize with Millie's artisan cocoa-and-gold palette.
+  static const legacyTint = accent;
 }

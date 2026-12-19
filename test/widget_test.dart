@@ -47,12 +47,9 @@ void main() {
 
     await tester.ensureVisible(find.text('Our Freshly Baked Menu'));
     await tester.pumpAndSettle();
-    await tester.drag(
-      find.byKey(const ValueKey('category-scroll')),
-      const Offset(-500, 0),
-    );
+    await tester.tap(find.byKey(const ValueKey('category-menu-trigger')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('🍪 Cookies'));
+    await tester.tap(find.text('Cookies'));
     await tester.pumpAndSettle();
 
     expect(find.text('Double Chocolate Cookie'), findsOneWidget);

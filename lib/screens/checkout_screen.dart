@@ -334,7 +334,10 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                       ),
                       if (_errorMessage != null) ...[
                         const SizedBox(height: AppSpacing.md),
-                        _ErrorBanner(message: _errorMessage!),
+                        Semantics(
+                          liveRegion: true,
+                          child: _ErrorBanner(message: _errorMessage!),
+                        ),
                       ],
                       const SizedBox(height: AppSpacing.lg),
                       FilledButton.icon(

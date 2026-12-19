@@ -8,12 +8,14 @@ import 'widgets/order_status_notification_listener.dart';
 class MilliesApp extends ConsumerWidget {
   const MilliesApp({super.key});
 
+  static final ThemeData _lightTheme = AppTheme.light();
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return MaterialApp.router(
       title: "Millie's Munchies – Artisan Baked Goods",
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(),
+      theme: _lightTheme,
       routerConfig: ref.watch(routerProvider),
       builder: (context, child) => OrderStatusNotificationListener(
         child: child ?? const SizedBox.shrink(),

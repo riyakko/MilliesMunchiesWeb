@@ -68,12 +68,20 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
           icon: const Icon(Icons.arrow_back),
           onPressed: () => context.go('/login'),
         ),
-        title: GestureDetector(
-          onTap: () => context.go('/'),
-          child: Image.asset(
-            'assets/images/logo.png',
-            height: 38,
-            fit: BoxFit.contain,
+        title: Semantics(
+          button: true,
+          label: "Millie's Munchies home",
+          child: InkWell(
+            onTap: () => context.go('/'),
+            borderRadius: AppRadius.inputAll,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+              child: Image.asset(
+                'assets/images/logo.png',
+                height: 38,
+                fit: BoxFit.contain,
+              ),
+            ),
           ),
         ),
       ),
@@ -162,33 +170,36 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                     ),
                     if (authState.errorMessage != null) ...[
                       const SizedBox(height: AppSpacing.md),
-                      Container(
-                        padding: const EdgeInsets.all(AppSpacing.md),
-                        decoration: BoxDecoration(
-                          color: AppColors.danger.withValues(alpha: 0.1),
-                          borderRadius: AppRadius.inputAll,
-                          border: Border.all(
-                            color: AppColors.danger.withValues(alpha: 0.35),
-                          ),
-                        ),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Icon(
-                              Icons.error_outline,
-                              size: 18,
-                              color: AppColors.danger,
+                      Semantics(
+                        liveRegion: true,
+                        child: Container(
+                          padding: const EdgeInsets.all(AppSpacing.md),
+                          decoration: BoxDecoration(
+                            color: AppColors.danger.withValues(alpha: 0.1),
+                            borderRadius: AppRadius.inputAll,
+                            border: Border.all(
+                              color: AppColors.danger.withValues(alpha: 0.35),
                             ),
-                            const SizedBox(width: AppSpacing.sm),
-                            Expanded(
-                              child: Text(
-                                authState.errorMessage!,
-                                style: textTheme.bodySmall?.copyWith(
-                                  color: AppColors.danger,
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Icon(
+                                Icons.error_outline,
+                                size: 18,
+                                color: AppColors.danger,
+                              ),
+                              const SizedBox(width: AppSpacing.sm),
+                              Expanded(
+                                child: Text(
+                                  authState.errorMessage!,
+                                  style: textTheme.bodySmall?.copyWith(
+                                    color: AppColors.danger,
+                                  ),
                                 ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ],

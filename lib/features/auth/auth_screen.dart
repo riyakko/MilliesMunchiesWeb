@@ -395,12 +395,20 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
           icon: const Icon(Icons.arrow_back),
           onPressed: () => context.canPop() ? context.pop() : context.go('/'),
         ),
-        title: GestureDetector(
-          onTap: () => context.go('/'),
-          child: Image.asset(
-            'assets/images/logo.png',
-            height: 38,
-            fit: BoxFit.contain,
+        title: Semantics(
+          button: true,
+          label: "Millie's Munchies home",
+          child: InkWell(
+            onTap: () => context.go('/'),
+            borderRadius: AppRadius.inputAll,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+              child: Image.asset(
+                'assets/images/logo.png',
+                height: 38,
+                fit: BoxFit.contain,
+              ),
+            ),
           ),
         ),
       ),
@@ -416,16 +424,31 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
-                      _isSignUp ? 'Create Your Account' : 'Welcome Back',
-                      style: textTheme.headlineMedium,
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    Text(
-                      _isSignUp
-                          ? 'Sign up to order fresh treats, save your delivery details, and track orders.'
-                          : 'Sign in to access your account, orders, or kitchen dashboard.',
-                      style: AppText.muted,
+                    AnimatedSwitcher(
+                      duration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : const Duration(milliseconds: 150),
+                      switchInCurve: Curves.easeOut,
+                      switchOutCurve: Curves.easeOut,
+                      child: Column(
+                        key: ValueKey('auth-header-$_isSignUp'),
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            _isSignUp
+                                ? 'Create Your Account'
+                                : 'Welcome Back',
+                            style: textTheme.headlineMedium,
+                          ),
+                          const SizedBox(height: AppSpacing.xs),
+                          Text(
+                            _isSignUp
+                                ? 'Sign up to order fresh treats, save your delivery details, and track orders.'
+                                : 'Sign in to access your account, orders, or kitchen dashboard.',
+                            style: AppText.muted,
+                          ),
+                        ],
+                      ),
                     ),
                     const SizedBox(height: AppSpacing.lg),
                     SegmentedButton<bool>(
@@ -693,86 +716,89 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                     ],
                     if (authState.errorMessage != null) ...[
                       const SizedBox(height: AppSpacing.md),
-                      Container(
-                        padding: const EdgeInsets.all(AppSpacing.md),
-                        decoration: BoxDecoration(
-                          color: AppColors.danger.withValues(alpha: 0.1),
-                          borderRadius: AppRadius.inputAll,
-                          border: Border.all(
-                            color: AppColors.danger.withValues(alpha: 0.35),
+                      Semantics(
+                        liveRegion: true,
+                        child: Container(
+                          padding: const EdgeInsets.all(AppSpacing.md),
+                          decoration: BoxDecoration(
+                            color: AppColors.danger.withValues(alpha: 0.1),
+                            borderRadius: AppRadius.inputAll,
+                            border: Border.all(
+                              color: AppColors.danger.withValues(alpha: 0.35),
+                            ),
                           ),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Icon(
-                                  Icons.error_outline,
-                                  size: 18,
-                                  color: AppColors.danger,
-                                ),
-                                const SizedBox(width: AppSpacing.sm),
-                                Expanded(
-                                  child: Text(
-                                    authState.errorMessage!,
-                                    style: textTheme.bodySmall?.copyWith(
-                                      color: AppColors.danger,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Icon(
+                                    Icons.error_outline,
+                                    size: 18,
+                                    color: AppColors.danger,
+                                  ),
+                                  const SizedBox(width: AppSpacing.sm),
+                                  Expanded(
+                                    child: Text(
+                                      authState.errorMessage!,
+                                      style: textTheme.bodySmall?.copyWith(
+                                        color: AppColors.danger,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              if (!_isSignUp && authState.emailNotConfirmed) ...[
+                                const SizedBox(height: AppSpacing.sm),
+                                Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: OutlinedButton.icon(
+                                    onPressed: authState.isLoading ||
+                                            _resendCooldownSeconds > 0
+                                        ? null
+                                        : _resendConfirmation,
+                                    icon: const Icon(
+                                      Icons.mark_email_read_outlined,
+                                      size: 16,
+                                    ),
+                                    label: Text(
+                                      _resendCooldownSeconds > 0
+                                          ? 'Resend in ${_resendCooldownSeconds}s'
+                                          : 'Resend confirmation email',
                                     ),
                                   ),
                                 ),
                               ],
-                            ),
-                            if (!_isSignUp && authState.emailNotConfirmed) ...[
-                              const SizedBox(height: AppSpacing.sm),
-                              Align(
-                                alignment: Alignment.centerLeft,
-                                child: OutlinedButton.icon(
-                                  onPressed: authState.isLoading ||
-                                          _resendCooldownSeconds > 0
-                                      ? null
-                                      : _resendConfirmation,
-                                  icon: const Icon(
-                                    Icons.mark_email_read_outlined,
-                                    size: 16,
-                                  ),
-                                  label: Text(
-                                    _resendCooldownSeconds > 0
-                                        ? 'Resend in ${_resendCooldownSeconds}s'
-                                        : 'Resend confirmation email',
-                                  ),
-                                ),
-                              ),
-                            ],
-                            if (_isSignUp &&
-                                (_existingAccountEmail != null ||
-                                    _phoneAlreadyRegistered)) ...[
-                              const SizedBox(height: AppSpacing.sm),
-                              Align(
-                                alignment: Alignment.centerLeft,
-                                child: OutlinedButton.icon(
-                                  onPressed: authState.isLoading
-                                      ? null
-                                      : () {
-                                          if (_existingAccountEmail != null) {
-                                            _switchToLoginWithEmail(
-                                              _existingAccountEmail!,
-                                            );
-                                          } else {
-                                            _switchMode(false);
-                                          }
-                                        },
-                                  icon: const Icon(Icons.login, size: 16),
-                                  label: Text(
-                                    _existingAccountEmail != null
-                                        ? 'Log in with $_existingAccountEmail'
-                                        : 'Log in instead',
+                              if (_isSignUp &&
+                                  (_existingAccountEmail != null ||
+                                      _phoneAlreadyRegistered)) ...[
+                                const SizedBox(height: AppSpacing.sm),
+                                Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: OutlinedButton.icon(
+                                    onPressed: authState.isLoading
+                                        ? null
+                                        : () {
+                                            if (_existingAccountEmail != null) {
+                                              _switchToLoginWithEmail(
+                                                _existingAccountEmail!,
+                                              );
+                                            } else {
+                                              _switchMode(false);
+                                            }
+                                          },
+                                    icon: const Icon(Icons.login, size: 16),
+                                    label: Text(
+                                      _existingAccountEmail != null
+                                          ? 'Log in with $_existingAccountEmail'
+                                          : 'Log in instead',
+                                    ),
                                   ),
                                 ),
-                              ),
+                              ],
                             ],
-                          ],
+                          ),
                         ),
                       ),
                     ],
@@ -929,33 +955,36 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
             ),
             if (_errorMessage != null) ...[
               const SizedBox(height: AppSpacing.md),
-              Container(
-                padding: const EdgeInsets.all(AppSpacing.md),
-                decoration: BoxDecoration(
-                  color: AppColors.danger.withValues(alpha: 0.1),
-                  borderRadius: AppRadius.inputAll,
-                  border: Border.all(
-                    color: AppColors.danger.withValues(alpha: 0.35),
-                  ),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Icon(
-                      Icons.error_outline,
-                      size: 18,
-                      color: AppColors.danger,
+              Semantics(
+                liveRegion: true,
+                child: Container(
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  decoration: BoxDecoration(
+                    color: AppColors.danger.withValues(alpha: 0.1),
+                    borderRadius: AppRadius.inputAll,
+                    border: Border.all(
+                      color: AppColors.danger.withValues(alpha: 0.35),
                     ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Expanded(
-                      child: Text(
-                        _errorMessage!,
-                        style: textTheme.bodySmall?.copyWith(
-                          color: AppColors.danger,
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(
+                        Icons.error_outline,
+                        size: 18,
+                        color: AppColors.danger,
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: Text(
+                          _errorMessage!,
+                          style: textTheme.bodySmall?.copyWith(
+                            color: AppColors.danger,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ],

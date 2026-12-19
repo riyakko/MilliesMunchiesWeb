@@ -37,10 +37,17 @@ abstract final class AppTheme {
 
     const stadium = StadiumBorder();
     const buttonPadding = EdgeInsets.symmetric(horizontal: 22, vertical: 11);
+    final focusRing = WidgetStateProperty.resolveWith<BorderSide?>(
+      (states) => states.contains(WidgetState.focused)
+          ? const BorderSide(color: AppColors.accentDark, width: 2)
+          : null,
+    );
 
     return ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
+      focusColor: AppColors.accentDark.withValues(alpha: 0.16),
+      hoverColor: AppColors.accent.withValues(alpha: 0.06),
       scaffoldBackgroundColor: AppColors.background,
       canvasColor: AppColors.background,
       textTheme: textTheme,
@@ -85,9 +92,9 @@ abstract final class AppTheme {
           elevation: 0,
           shape: stadium,
           padding: buttonPadding,
-          minimumSize: const Size(0, 44),
+          minimumSize: const Size(44, 44),
           textStyle: textTheme.labelLarge,
-        ),
+        ).copyWith(side: focusRing),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
@@ -95,9 +102,9 @@ abstract final class AppTheme {
           foregroundColor: Colors.white,
           shape: stadium,
           padding: buttonPadding,
-          minimumSize: const Size(0, 44),
+          minimumSize: const Size(44, 44),
           textStyle: textTheme.labelLarge,
-        ),
+        ).copyWith(side: focusRing),
       ),
       // .btn-outline
       outlinedButtonTheme: OutlinedButtonThemeData(
@@ -106,16 +113,28 @@ abstract final class AppTheme {
           side: const BorderSide(color: AppColors.accent, width: 1.5),
           shape: stadium,
           padding: buttonPadding,
-          minimumSize: const Size(0, 44),
+          minimumSize: const Size(44, 44),
           textStyle: textTheme.labelLarge,
+        ).copyWith(
+          side: WidgetStateProperty.resolveWith<BorderSide>(
+            (states) => states.contains(WidgetState.focused)
+                ? const BorderSide(color: AppColors.accentDark, width: 2)
+                : const BorderSide(color: AppColors.accent, width: 1.5),
+          ),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           foregroundColor: AppColors.accent,
           shape: stadium,
+          minimumSize: const Size(44, 44),
           textStyle: textTheme.labelLarge,
-        ),
+        ).copyWith(side: focusRing),
+      ),
+      iconButtonTheme: IconButtonThemeData(
+        style: IconButton.styleFrom(
+          minimumSize: const Size(44, 44),
+        ).copyWith(side: focusRing),
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: AppColors.accent,
@@ -128,16 +147,18 @@ abstract final class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppColors.inputFill,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
         border: _inputBorder(AppColors.line),
         enabledBorder: _inputBorder(AppColors.line),
-        focusedBorder: _inputBorder(AppColors.accent),
+        focusedBorder: _inputBorder(AppColors.accentDark, 2),
         errorBorder: _inputBorder(AppColors.danger),
-        focusedErrorBorder: _inputBorder(AppColors.danger),
+        focusedErrorBorder: _inputBorder(AppColors.danger, 2),
         labelStyle: textTheme.labelMedium?.copyWith(color: AppColors.muted),
-        floatingLabelStyle: textTheme.labelMedium?.copyWith(color: AppColors.accent),
+        floatingLabelStyle: textTheme.labelMedium?.copyWith(
+          color: AppColors.accentDark,
+        ),
         hintStyle: textTheme.bodyMedium?.copyWith(
-          color: AppColors.muted.withValues(alpha: 0.6),
+          color: AppColors.muted.withValues(alpha: 0.65),
         ),
         errorStyle: textTheme.bodySmall?.copyWith(color: AppColors.danger),
       ),

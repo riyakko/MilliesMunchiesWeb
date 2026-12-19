@@ -13,7 +13,11 @@ import '../models/product_review.dart';
 import '../services/bakery_service.dart';
 import '../theme/theme.dart';
 import '../widgets/gradient_button.dart';
+import '../widgets/animated_cart_badge.dart';
 import '../widgets/checkout_voucher_selector.dart';
+import '../widgets/liquid_action_menu.dart';
+import '../widgets/rolling_counter.dart';
+import '../widgets/skeleton_loader_reveal.dart';
 import '../widgets/status_pill.dart';
 
 class StorefrontHomeScreen extends ConsumerStatefulWidget {
@@ -412,10 +416,24 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
         titleSpacing: showWideNavigation ? 20 : 0,
         title: Row(
           children: [
-            GestureDetector(
-              onTap: _scrollToTop,
-              child: Image.asset('assets/images/logo.png',
-                  height: 42, fit: BoxFit.contain),
+            Semantics(
+              button: true,
+              label: "Millie's Munchies home",
+              child: InkWell(
+                onTap: _scrollToTop,
+                borderRadius: AppRadius.inputAll,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 4,
+                  ),
+                  child: Image.asset(
+                    'assets/images/logo.png',
+                    height: 42,
+                    fit: BoxFit.contain,
+                  ),
+                ),
+              ),
             ),
             if (showWideNavigation) ...[
               const SizedBox(width: 12),
@@ -442,11 +460,8 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
             child: IconButton(
               tooltip: 'Open cart',
               onPressed: _openCart,
-              icon: Badge(
-                isLabelVisible: _cartCount > 0,
-                label: Text('$_cartCount'),
-                backgroundColor: AppColors.accentDark,
-                textColor: AppColors.gold,
+              icon: AnimatedCartBadge(
+                count: _cartCount,
                 child: const Icon(Icons.shopping_bag_outlined),
               ),
             ),
@@ -649,9 +664,10 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
       margin:
           const EdgeInsets.only(top: AppSpacing.xl, bottom: AppSpacing.section),
       padding: EdgeInsets.all(isDesktop ? 40 : 24),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         gradient: AppGradients.hero,
         borderRadius: AppRadius.modalAll,
+        border: Border.all(color: AppColors.line),
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -677,86 +693,99 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
   }
 
   Widget _buildHeroCopy(bool isDesktop) {
-    final headlineSize = isDesktop ? 45.0 : 35.0;
+    final headlineSize = isDesktop ? 46.0 : 34.0;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-          decoration: BoxDecoration(
-            color: AppColors.card.withValues(alpha: 0.78),
-            borderRadius: AppRadius.pill,
-          ),
+        _StaggeredEntrance(
+          delayMs: 0,
           child: Text(
-            '✨ Baked Fresh Daily  •  Small-Batch Artisan Treats',
-            style: AppText.tag.copyWith(fontSize: 11.5, letterSpacing: 0),
+            'Handcrafted Treats,\nWorth Every Bite',
+            style: Theme.of(context).textTheme.displayMedium?.copyWith(
+                  fontSize: headlineSize,
+                  height: 1.1,
+                  letterSpacing: -0.5,
+                ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        _StaggeredEntrance(
+          delayMs: 100,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: Text(
+              'Small-batch cookies, cinnamon rolls, muffins, and cheesecakes — baked fresh to order and delivered to your door.',
+              style: AppText.muted.copyWith(fontSize: 15, height: 1.6),
+            ),
           ),
         ),
         const SizedBox(height: AppSpacing.xl),
-        Text.rich(
-          TextSpan(
-            style: Theme.of(context).textTheme.displayMedium?.copyWith(
-                  fontSize: headlineSize,
-                  height: 1.12,
-                ),
-            children: const [
-              TextSpan(text: 'Handcrafted Treats,\n'),
-              TextSpan(
-                text: 'Worth Every Bite',
-                style: TextStyle(
-                  color: AppColors.accent,
-                  fontStyle: FontStyle.italic,
-                ),
+        _StaggeredEntrance(
+          delayMs: 200,
+          child: Wrap(
+            spacing: AppSpacing.md,
+            runSpacing: AppSpacing.md,
+            children: [
+              GradientButton(
+                icon: Icons.arrow_downward_rounded,
+                onPressed: () => _scrollTo(_menuKey, section: 'Menu'),
+                child: const Text('Order Now'),
+              ),
+              OutlinedButton(
+                onPressed: () => _scrollTo(_boxKey, section: 'Bakery Box'),
+                child: const Text('Build Your Own Box'),
               ),
             ],
           ),
         ),
-        const SizedBox(height: AppSpacing.lg),
-        Text(
-          'Premium cookies, gooey cinnamon rolls, fluffy muffins, and rich cheesecakes — baked fresh to order and delivered straight to your door.',
-          style: AppText.muted.copyWith(fontSize: 14.5),
-        ),
         const SizedBox(height: AppSpacing.xl),
-        Wrap(
-          spacing: AppSpacing.md,
-          runSpacing: AppSpacing.md,
-          children: [
-            GradientButton(
-              icon: Icons.arrow_downward_rounded,
-              onPressed: () => _scrollTo(_menuKey, section: 'Menu'),
-              child: const Text('Order Now'),
-            ),
-            OutlinedButton(
-              onPressed: () => _scrollTo(_boxKey, section: 'Bakery Box'),
-              child: const Text('Build Your Own Box'),
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.xl),
-        const Wrap(
-          spacing: AppSpacing.lg,
-          runSpacing: AppSpacing.sm,
-          children: [
-            _TrustItem(icon: Icons.star_rounded, label: '4.9 Customer Rating'),
-            _TrustItem(icon: Icons.bakery_dining, label: 'Freshly Baked Daily'),
-            _TrustItem(
-                icon: Icons.delivery_dining, label: 'Same-Day Local Delivery'),
-          ],
+        const _StaggeredEntrance(
+          delayMs: 300,
+          child: Wrap(
+            spacing: AppSpacing.lg,
+            runSpacing: AppSpacing.sm,
+            children: [
+              _TrustItem(
+                icon: Icons.bakery_dining,
+                label: 'Freshly Baked Daily',
+              ),
+              _TrustItem(
+                icon: Icons.local_dining_outlined,
+                label: 'Small-Batch Recipes',
+              ),
+              _TrustItem(
+                icon: Icons.delivery_dining,
+                label: 'Same-Day Local Delivery',
+              ),
+            ],
+          ),
         ),
       ],
     );
   }
 
   Widget _buildHeroImage() {
-    return ClipRRect(
-      borderRadius: AppRadius.modalAll,
-      child: SizedBox(
-        height: 390,
-        width: double.infinity,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Image.asset('assets/images/hero.jpg', fit: BoxFit.cover),
+    return _StaggeredEntrance(
+      delayMs: 150,
+      child: ClipRRect(
+        borderRadius: AppRadius.modalAll,
+        child: SizedBox(
+          height: 390,
+          width: double.infinity,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Image.asset('assets/images/hero.jpg', fit: BoxFit.cover),
+              IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: AppRadius.modalAll,
+                    border: Border.all(
+                      color: Colors.black.withValues(alpha: 0.08),
+                    ),
+                  ),
+                ),
+              ),
             Positioned(
               left: 18,
               right: 18,
@@ -804,7 +833,8 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
                 ),
               ),
             ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -831,90 +861,102 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
                 'A little something lovely, made fresh in our kitchen every day.',
           ),
           const SizedBox(height: AppSpacing.xl),
-          SizedBox(
-            height: 48,
-            child: ListView.separated(
-              key: const ValueKey('category-scroll'),
-              scrollDirection: Axis.horizontal,
-              itemCount: _categoryOptions.length,
-              separatorBuilder: (_, __) => const SizedBox(width: AppSpacing.sm),
-              itemBuilder: (context, index) {
-                final category = _categoryOptions[index];
-                final label = category == 'All Treats'
-                    ? category
-                    : '${_categoryEmoji(category)} $category';
-                return ChoiceChip(
-                  label: Text(label),
-                  selected: _selectedCategory == category,
-                  onSelected: (_) =>
-                      setState(() => _selectedCategory = category),
-                );
-              },
+          Center(
+            child: LiquidActionMenu(
+              triggerKey: const ValueKey('category-menu-trigger'),
+              activeLabel: _selectedCategory,
+              activeIcon: _categoryIcon(_selectedCategory),
+              items: [
+                for (final category in _categoryOptions)
+                  LiquidActionItem(
+                    id: category,
+                    label: category,
+                    icon: _categoryIcon(category),
+                    selected: _selectedCategory == category,
+                    onSelect: () =>
+                        setState(() => _selectedCategory = category),
+                  ),
+              ],
             ),
           ),
           const SizedBox(height: AppSpacing.xl),
-          if (_menuLoading)
-            const Padding(
-              padding: EdgeInsets.all(AppSpacing.xxl),
-              child: Center(child: CircularProgressIndicator()),
-            )
-          else if (_menuError != null)
-            Padding(
-              padding: const EdgeInsets.all(AppSpacing.xl),
-              child: Column(
-                children: [
-                  Text(_menuError!, textAlign: TextAlign.center),
-                  const SizedBox(height: AppSpacing.md),
-                  OutlinedButton(
-                    onPressed: _loadRemoteMenu,
-                    child: const Text('Refresh menu'),
-                  ),
-                ],
-              ),
-            )
-          else if (_visibleProducts.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxl),
-              child: Text(
-                _remoteMenuEnabled
-                    ? 'Our menu is being refreshed. Please check back soon.'
-                    : 'No treats found. Try another search or category.',
-                style: AppText.muted,
-                textAlign: TextAlign.center,
-              ),
-            )
-          else
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: _visibleProducts.length,
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: columns,
-                crossAxisSpacing: AppSpacing.lg,
-                mainAxisSpacing: AppSpacing.lg,
-                mainAxisExtent: 470,
-              ),
-              itemBuilder: (context, index) {
-                final product = _visibleProducts[index];
-                return _ProductCard(
-                  product: product,
-                  quantity: _cart[product.id] ?? 0,
-                  onAdd: () => _changeQuantity(product.id, 1),
-                  onRemove: () => _changeQuantity(product.id, -1),
-                );
-              },
+          SkeletonLoaderReveal(
+            isLoading: _menuLoading,
+            skeleton: MenuSkeletonGrid(
+              columns: columns,
+              itemCount: columns * 2,
             ),
+            child: _menuError != null
+                ? Padding(
+                    padding: const EdgeInsets.all(AppSpacing.xl),
+                    child: Column(
+                      children: [
+                        Text(_menuError!, textAlign: TextAlign.center),
+                        const SizedBox(height: AppSpacing.md),
+                        OutlinedButton(
+                          onPressed: _loadRemoteMenu,
+                          child: const Text('Refresh menu'),
+                        ),
+                      ],
+                    ),
+                  )
+                : _visibleProducts.isEmpty
+                    ? Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: AppSpacing.xxl,
+                        ),
+                        child: Text(
+                          _remoteMenuEnabled
+                              ? 'Our menu is being refreshed. Please check back soon.'
+                              : 'No treats found. Try another search or category.',
+                          style: AppText.muted,
+                          textAlign: TextAlign.center,
+                        ),
+                      )
+                    : GridView.builder(
+                        key: ValueKey('menu-$_selectedCategory-$_searchQuery'),
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        itemCount: _visibleProducts.length,
+                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: columns,
+                          crossAxisSpacing: AppSpacing.lg,
+                          mainAxisSpacing: AppSpacing.lg,
+                          mainAxisExtent: 470,
+                        ),
+                        itemBuilder: (context, index) {
+                          final product = _visibleProducts[index];
+                          return RepaintBoundary(
+                            child: _ProductCard(
+                              product: product,
+                              quantity: _cart[product.id] ?? 0,
+                              onAdd: () => _changeQuantity(product.id, 1),
+                              onRemove: () => _changeQuantity(product.id, -1),
+                            ),
+                          );
+                        },
+                      ),
+          ),
         ],
       ),
     );
   }
 
-  String _categoryEmoji(String category) {
-    if (category.toLowerCase().contains('cookie')) return '🍪';
-    if (category.toLowerCase().contains('roll')) return '🌀';
-    if (category.toLowerCase().contains('muffin')) return '🧁';
-    if (category.toLowerCase().contains('cheese')) return '🍰';
-    return '🥐';
+  IconData _categoryIcon(String category) {
+    final lower = category.toLowerCase();
+    if (lower == 'all treats') return Icons.grid_view_rounded;
+    if (lower.contains('box') || lower.contains('sampler')) {
+      return Icons.inventory_2_outlined;
+    }
+    if (lower.contains('cookie')) return Icons.cookie_outlined;
+    if (lower.contains('roll') || lower.contains('cinnamon')) {
+      return Icons.bakery_dining_outlined;
+    }
+    if (lower.contains('muffin') || lower.contains('cupcake')) {
+      return Icons.cake_outlined;
+    }
+    if (lower.contains('cheese')) return Icons.pie_chart_outline_rounded;
+    return Icons.local_dining_outlined;
   }
 
   Widget _buildBoxBanner() {
@@ -1184,27 +1226,43 @@ class _StoreProduct {
   final String? tag;
 }
 
+final Set<String> _failedProductImageUrls = <String>{};
+
 Widget _productImage(
   String image, {
   double? width,
   double? height,
   BoxFit fit = BoxFit.cover,
 }) {
-  if (image.startsWith('http://') || image.startsWith('https://')) {
+  if ((image.startsWith('http://') || image.startsWith('https://')) &&
+      !_failedProductImageUrls.contains(image)) {
     return Image.network(
       image,
       width: width,
       height: height,
       fit: fit,
-      errorBuilder: (_, __, ___) => Image.asset(
-        'assets/images/product_placeholder.jpg',
-        width: width,
-        height: height,
-        fit: fit,
-      ),
+      gaplessPlayback: true,
+      errorBuilder: (_, __, ___) {
+        _failedProductImageUrls.add(image);
+        return Image.asset(
+          'assets/images/product_placeholder.jpg',
+          width: width,
+          height: height,
+          fit: fit,
+          gaplessPlayback: true,
+        );
+      },
     );
   }
-  return Image.asset(image, width: width, height: height, fit: fit);
+  return Image.asset(
+    image.startsWith('http://') || image.startsWith('https://')
+        ? 'assets/images/product_placeholder.jpg'
+        : image,
+    width: width,
+    height: height,
+    fit: fit,
+    gaplessPlayback: true,
+  );
 }
 
 class _ProductCard extends ConsumerStatefulWidget {
@@ -1310,26 +1368,58 @@ class _ProductCardState extends ConsumerState<_ProductCard> {
   Widget build(BuildContext context) {
     final product = widget.product;
     final auth = ref.watch(authControllerProvider);
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            flex: 10,
-            child: MouseRegion(
-              onEnter: (_) => setState(() => _hovering = true),
-              onExit: (_) => setState(() => _hovering = false),
-              child: InkWell(
-                onTap: _toggleExpanded,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    AnimatedScale(
-                      scale: _hovering ? 1.045 : 1,
-                      duration: const Duration(milliseconds: 240),
-                      child: _productImage(product.image),
-                    ),
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovering = true),
+      onExit: (_) => setState(() => _hovering = false),
+      child: AnimatedContainer(
+        duration: reduceMotion
+            ? Duration.zero
+            : const Duration(milliseconds: 150),
+        curve: Curves.easeOut,
+        decoration: BoxDecoration(
+          borderRadius: AppRadius.cardAll,
+          boxShadow: _hovering ? AppShadows.md : const [],
+        ),
+        child: Card(
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            borderRadius: AppRadius.cardAll,
+            side: BorderSide(
+              color: _hovering
+                  ? AppColors.accent.withValues(alpha: 0.35)
+                  : AppColors.line,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                flex: 10,
+                child: InkWell(
+                  onTap: _toggleExpanded,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      AnimatedScale(
+                        scale: (_hovering && !reduceMotion) ? 1.045 : 1,
+                        duration: reduceMotion
+                            ? Duration.zero
+                            : const Duration(milliseconds: 240),
+                        curve: Curves.easeOut,
+                        child: _productImage(product.image),
+                      ),
+                      IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            border: Border(
+                              bottom: BorderSide(
+                                color: Colors.black.withValues(alpha: 0.08),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                     if (product.tag != null)
                       Positioned(
                         left: 12,
@@ -1362,7 +1452,6 @@ class _ProductCardState extends ConsumerState<_ProductCard> {
                 ),
               ),
             ),
-          ),
           Expanded(
             flex: 12,
             child: Padding(
@@ -1601,6 +1690,8 @@ class _ProductCardState extends ConsumerState<_ProductCard> {
           ),
         ],
       ),
+        ),
+      ),
     );
   }
 
@@ -1624,41 +1715,10 @@ class _QuantityStepper extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: AppRadius.pill,
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _StepperButton(icon: Icons.remove, onPressed: onRemove),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: Text('$quantity',
-                style: Theme.of(context).textTheme.labelMedium),
-          ),
-          _StepperButton(icon: Icons.add, onPressed: onAdd),
-        ],
-      ),
-    );
-  }
-}
-
-class _StepperButton extends StatelessWidget {
-  const _StepperButton({required this.icon, required this.onPressed});
-
-  final IconData icon;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return IconButton(
-      visualDensity: VisualDensity.compact,
-      constraints: const BoxConstraints.tightFor(width: 34, height: 34),
-      padding: EdgeInsets.zero,
-      onPressed: onPressed,
-      icon: Icon(icon, size: 16, color: AppColors.accentDark),
+    return RollingCounter(
+      value: quantity,
+      onIncrement: onAdd,
+      onDecrement: onRemove,
     );
   }
 }
@@ -2521,4 +2581,75 @@ class _CheckoutTotalSummary extends StatelessWidget {
           ),
         ],
       );
+}
+
+class _StaggeredEntrance extends StatefulWidget {
+  const _StaggeredEntrance({
+    required this.child,
+    this.delayMs = 0,
+  });
+
+  final Widget child;
+  final int delayMs;
+
+  @override
+  State<_StaggeredEntrance> createState() => _StaggeredEntranceState();
+}
+
+class _StaggeredEntranceState extends State<_StaggeredEntrance>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _opacity;
+  late final Animation<Offset> _slide;
+  bool _started = false;
+
+  @override
+  void initState() {
+    super.initState();
+    const animMs = 300;
+    final totalMs = widget.delayMs + animMs;
+    final startFraction = totalMs == 0 ? 0.0 : widget.delayMs / totalMs;
+    _controller = AnimationController(
+      vsync: this,
+      duration: Duration(milliseconds: totalMs),
+    );
+    final curved = CurvedAnimation(
+      parent: _controller,
+      curve: Interval(startFraction, 1.0, curve: Curves.easeOut),
+    );
+    _opacity = curved;
+    _slide = Tween<Offset>(
+      begin: const Offset(0, 0.04),
+      end: Offset.zero,
+    ).animate(curved);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller.value = 1;
+    } else {
+      _controller.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: _opacity,
+      child: SlideTransition(
+        position: _slide,
+        child: widget.child,
+      ),
+    );
+  }
 }

@@ -62,27 +62,31 @@ abstract final class AppText {
   /// .card-name (product title on a card): Playfair 14.7 / 700
   static TextStyle get cardName => _heading(14.7, FontWeight.w700, height: 1.3);
 
-  /// .card-price: Playfair 17.6 / 800 in accent colour
-  static TextStyle get price =>
-      _heading(17.6, FontWeight.w800).copyWith(color: AppColors.accent);
+  /// .card-price: Playfair 17.6 / 800 in accent colour with tabular figures
+  static TextStyle get price => _heading(17.6, FontWeight.w800).copyWith(
+        color: AppColors.accent,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      );
 
-  /// .modal-price: Playfair 25.6 / 800 in accent colour
-  static TextStyle get modalPrice =>
-      _heading(25.6, FontWeight.w800).copyWith(color: AppColors.accent);
+  /// .modal-price: Playfair 25.6 / 800 in accent colour with tabular figures
+  static TextStyle get modalPrice => _heading(25.6, FontWeight.w800).copyWith(
+        color: AppColors.accent,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      );
 
-  /// .cart-section-title: uppercase small label
+  /// .cart-section-title: clean untracked section label
   static TextStyle get sectionLabel => _body(
-        16,
+        15,
         weight: FontWeight.w700,
         color: AppColors.muted,
         height: 1.2,
-      ).copyWith(letterSpacing: 0.96);
+      );
 
-  /// .hero-tag / .modal-tag: small uppercase chip text
+  /// .hero-tag / .modal-tag: clean untracked chip text
   static TextStyle get tag => _body(
-        13,
+        12.5,
         weight: FontWeight.w600,
         color: AppColors.accent,
         height: 1.2,
-      ).copyWith(letterSpacing: 1.0);
+      );
 }
