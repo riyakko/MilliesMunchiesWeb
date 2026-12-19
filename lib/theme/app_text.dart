@@ -40,9 +40,9 @@ abstract final class AppText {
         headlineLarge: _heading(35, FontWeight.w700),
         headlineMedium: _heading(28, FontWeight.w700),
         headlineSmall: _heading(24, FontWeight.w700),
-        // h3 1.25rem / h4 1rem
+        // h3 1.25rem (editorial heading) / h4 & UI controls (Poppins)
         titleLarge: _heading(20, FontWeight.w700),
-        titleMedium: _heading(16, FontWeight.w700),
+        titleMedium: _body(15.5, weight: FontWeight.w600, height: 1.35),
         titleSmall: _body(14, weight: FontWeight.w600, height: 1.3),
         // body copy (p uses --muted at line-height 1.7; see [muted])
         bodyLarge: _body(16, height: 1.7),
@@ -59,20 +59,25 @@ abstract final class AppText {
   /// <p> paragraphs: muted brown, 1.7 line height.
   static TextStyle get muted => _body(15, color: AppColors.muted, height: 1.7);
 
-  /// .card-name (product title on a card): Playfair 14.7 / 700
-  static TextStyle get cardName => _heading(14.7, FontWeight.w700, height: 1.3);
+  /// .card-name (product title on a card): Poppins 15 / 700 for crisp UI legibility
+  static TextStyle get cardName =>
+      _body(15, weight: FontWeight.w700, height: 1.3);
 
-  /// .card-price: Playfair 17.6 / 800 in accent colour with tabular figures
-  static TextStyle get price => _heading(17.6, FontWeight.w800).copyWith(
+  /// .card-price: Poppins 16.5 / 700 in accent colour with tabular figures
+  static TextStyle get price => _body(
+        16.5,
+        weight: FontWeight.w700,
         color: AppColors.accent,
-        fontFeatures: const [FontFeature.tabularFigures()],
-      );
+        height: 1.2,
+      ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
 
-  /// .modal-price: Playfair 25.6 / 800 in accent colour with tabular figures
-  static TextStyle get modalPrice => _heading(25.6, FontWeight.w800).copyWith(
+  /// .modal-price: Poppins 24 / 700 in accent colour with tabular figures
+  static TextStyle get modalPrice => _body(
+        24,
+        weight: FontWeight.w700,
         color: AppColors.accent,
-        fontFeatures: const [FontFeature.tabularFigures()],
-      );
+        height: 1.2,
+      ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
 
   /// .cart-section-title: clean untracked section label
   static TextStyle get sectionLabel => _body(

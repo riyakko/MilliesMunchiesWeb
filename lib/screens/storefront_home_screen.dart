@@ -1,5 +1,6 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -17,6 +18,7 @@ import '../widgets/animated_cart_badge.dart';
 import '../widgets/checkout_voucher_selector.dart';
 import '../widgets/liquid_action_menu.dart';
 import '../widgets/rolling_counter.dart';
+import '../widgets/seek_search.dart';
 import '../widgets/skeleton_loader_reveal.dart';
 import '../widgets/status_pill.dart';
 
@@ -40,7 +42,6 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
 
   String _selectedCategory = 'All Treats';
   String _activeSection = 'Home';
-  bool _searchOpen = false;
   String _searchQuery = '';
   bool _remoteMenuEnabled = false;
   bool _menuLoading = false;
@@ -225,12 +226,8 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
-  void _openSearch() {
-    setState(() => _searchOpen = !_searchOpen);
-    if (!_searchOpen) {
-      _searchController.clear();
-      setState(() => _searchQuery = '');
-    }
+  void _updateSearchQuery(String value) {
+    setState(() => _searchQuery = value);
   }
 
   void _openCart() {
@@ -450,11 +447,24 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
           ],
         ),
         actions: [
-          IconButton(
-            tooltip: _searchOpen ? 'Close search' : 'Search treats',
-            onPressed: _openSearch,
-            icon: Icon(_searchOpen ? Icons.close : Icons.search),
-          ),
+          if (width >= 768)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: Center(
+                child: SeekSearch(
+                  controller: _searchController,
+                  onChanged: (value) {
+                    _updateSearchQuery(value);
+                    if (value.trim().isNotEmpty && _activeSection != 'Menu') {
+                      _scrollTo(_menuKey, section: 'Menu');
+                    }
+                  },
+                  shutSize: 42,
+                  openWidth: 230,
+                  alignment: Alignment.centerRight,
+                ),
+              ),
+            ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 2),
             child: Semantics(
@@ -564,7 +574,6 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (_searchOpen) _buildSearchField(),
                   _buildHero(isDesktop),
                   _buildMenu(width),
                   _buildBoxBanner(),
@@ -636,29 +645,6 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
               ),
             ],
           ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSearchField() {
-    return Padding(
-      padding: const EdgeInsets.only(top: AppSpacing.lg),
-      child: TextField(
-        controller: _searchController,
-        autofocus: !kIsWeb,
-        onChanged: (value) => setState(() => _searchQuery = value),
-        decoration: InputDecoration(
-          hintText: 'Search cookies, rolls, muffins...',
-          prefixIcon: const Icon(Icons.search),
-          suffixIcon: IconButton(
-            tooltip: 'Clear search',
-            onPressed: () {
-              _searchController.clear();
-              setState(() => _searchQuery = '');
-            },
-            icon: const Icon(Icons.close),
-          ),
         ),
       ),
     );
@@ -866,6 +852,17 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
                 'A little something lovely, made fresh in our kitchen every day.',
           ),
           const SizedBox(height: AppSpacing.xl),
+          if (width < 768) ...[
+            Center(
+              child: SeekSearch(
+                controller: _searchController,
+                onChanged: _updateSearchQuery,
+                shutSize: 46,
+                openWidth: math.min(width - 48, 280),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+          ],
           Center(
             child: LiquidActionMenu(
               triggerKey: const ValueKey('category-menu-trigger'),
