@@ -42,6 +42,7 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
 
   String _selectedCategory = 'All Treats';
   String _activeSection = 'Home';
+  bool _searchOpen = false;
   String _searchQuery = '';
   bool _remoteMenuEnabled = false;
   bool _menuLoading = false;
@@ -224,6 +225,14 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  void _openSearch() {
+    setState(() => _searchOpen = !_searchOpen);
+    if (!_searchOpen) {
+      _searchController.clear();
+      setState(() => _searchQuery = '');
+    }
   }
 
   void _updateSearchQuery(String value) {
@@ -448,22 +457,10 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
         ),
         actions: [
           if (width >= 768)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6),
-              child: Center(
-                child: SeekSearch(
-                  controller: _searchController,
-                  onChanged: (value) {
-                    _updateSearchQuery(value);
-                    if (value.trim().isNotEmpty && _activeSection != 'Menu') {
-                      _scrollTo(_menuKey, section: 'Menu');
-                    }
-                  },
-                  shutSize: 42,
-                  openWidth: 230,
-                  alignment: Alignment.centerRight,
-                ),
-              ),
+            IconButton(
+              tooltip: _searchOpen ? 'Close search' : 'Search treats',
+              onPressed: _openSearch,
+              icon: Icon(_searchOpen ? Icons.close : Icons.search),
             ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 2),
@@ -574,6 +571,7 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  if (width >= 768 && _searchOpen) _buildSearchField(),
                   _buildHero(isDesktop),
                   _buildMenu(width),
                   _buildBoxBanner(),
@@ -645,6 +643,28 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
               ),
             ],
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSearchField() {
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.lg),
+      child: TextField(
+        controller: _searchController,
+        onChanged: _updateSearchQuery,
+        decoration: InputDecoration(
+          hintText: 'Search cookies, rolls, muffins...',
+          prefixIcon: const Icon(Icons.search),
+          suffixIcon: IconButton(
+            tooltip: 'Clear search',
+            onPressed: () {
+              _searchController.clear();
+              _updateSearchQuery('');
+            },
+            icon: const Icon(Icons.close),
+          ),
         ),
       ),
     );
