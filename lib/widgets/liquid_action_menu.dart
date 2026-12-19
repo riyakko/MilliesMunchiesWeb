@@ -55,8 +55,10 @@ class _LiquidActionMenuState extends State<LiquidActionMenu>
   final OverlayPortalController _overlayController = OverlayPortalController();
   final LayerLink _layerLink = LayerLink();
   final FocusNode _triggerFocusNode = FocusNode();
+  final Object _tapRegionGroupId = Object();
 
   late final AnimationController _controller;
+  ScrollPosition? _scrollPosition;
   bool _isOpen = false;
   String? _lastPickedId;
 
@@ -79,7 +81,34 @@ class _LiquidActionMenuState extends State<LiquidActionMenu>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final nextPosition = Scrollable.maybeOf(context)?.position;
+    if (nextPosition != _scrollPosition) {
+      _scrollPosition?.removeListener(_onParentScroll);
+      _scrollPosition = nextPosition;
+      _scrollPosition?.addListener(_onParentScroll);
+    }
+  }
+
+  void _onParentScroll() {
+    if (!_isOpen || !mounted) return;
+    final box = context.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return;
+    final top = box.localToGlobal(Offset.zero).dy;
+    final bottom = top + box.size.height;
+    final viewportHeight = MediaQuery.sizeOf(context).height;
+    final topSafeEdge = MediaQuery.paddingOf(context).top + 70 + 88;
+    // Automatically melt closed if the radial menu reaches the AppBar or leaves
+    // the visible viewport while scrolling.
+    if (top < topSafeEdge || bottom > viewportHeight - 40) {
+      _close();
+    }
+  }
+
+  @override
   void dispose() {
+    _scrollPosition?.removeListener(_onParentScroll);
     _controller.dispose();
     _triggerFocusNode.dispose();
     super.dispose();
@@ -150,31 +179,35 @@ class _LiquidActionMenuState extends State<LiquidActionMenu>
         const SingleActivator(LogicalKeyboardKey.escape): () =>
             _close(restoreFocus: true),
       },
-      child: CompositedTransformTarget(
-        link: _layerLink,
-        child: OverlayPortal(
-          controller: _overlayController,
-          overlayChildBuilder: (overlayContext) => _buildMobileRadialOverlay(
-            overlayContext,
-            viewportWidth: viewportWidth,
-            reduceMotion: reduceMotion,
-          ),
-          child: Opacity(
-            opacity: _isOpen ? 0.0 : 1.0,
-            child: IgnorePointer(
-              ignoring: _isOpen,
-              child: Semantics(
-                button: true,
-                expanded: _isOpen,
-                label: 'Filter treats: ${widget.activeLabel}',
-                child: _LiquidTriggerButton(
-                  key: widget.triggerKey,
-                  focusNode: _triggerFocusNode,
-                  isOpen: _isOpen,
-                  reduceMotion: reduceMotion,
-                  icon: widget.activeIcon,
-                  label: widget.activeLabel,
-                  onPressed: _toggle,
+      child: TapRegion(
+        groupId: _tapRegionGroupId,
+        onTapOutside: (_) => _close(),
+        child: CompositedTransformTarget(
+          link: _layerLink,
+          child: OverlayPortal(
+            controller: _overlayController,
+            overlayChildBuilder: (overlayContext) => _buildMobileRadialOverlay(
+              overlayContext,
+              viewportWidth: viewportWidth,
+              reduceMotion: reduceMotion,
+            ),
+            child: Opacity(
+              opacity: _isOpen ? 0.0 : 1.0,
+              child: IgnorePointer(
+                ignoring: _isOpen,
+                child: Semantics(
+                  button: true,
+                  expanded: _isOpen,
+                  label: 'Filter treats: ${widget.activeLabel}',
+                  child: _LiquidTriggerButton(
+                    key: widget.triggerKey,
+                    focusNode: _triggerFocusNode,
+                    isOpen: _isOpen,
+                    reduceMotion: reduceMotion,
+                    icon: widget.activeIcon,
+                    label: widget.activeLabel,
+                    onPressed: _toggle,
+                  ),
                 ),
               ),
             ),
@@ -321,14 +354,14 @@ class _LiquidActionMenuState extends State<LiquidActionMenu>
 
     return Stack(
       children: [
+        // Non-blocking scrim (IgnorePointer so vertical scrolling works freely;
+        // TapRegion handles outside taps cleanly without eating drags).
         Positioned.fill(
-          child: AnimatedBuilder(
-            animation: _controller,
-            builder: (context, _) => GestureDetector(
-              behavior: HitTestBehavior.translucent,
-              onTap: _close,
-              child: ColoredBox(
-                color: Colors.black.withValues(alpha: 0.22 * _controller.value),
+          child: IgnorePointer(
+            child: AnimatedBuilder(
+              animation: _controller,
+              builder: (context, _) => ColoredBox(
+                color: Colors.black.withValues(alpha: 0.16 * _controller.value),
               ),
             ),
           ),
@@ -339,46 +372,49 @@ class _LiquidActionMenuState extends State<LiquidActionMenu>
           targetAnchor: Alignment.center,
           followerAnchor: Alignment.center,
           offset: Offset.zero,
-          child: RepaintBoundary(
-            child: CallbackShortcuts(
-              bindings: {
-                const SingleActivator(LogicalKeyboardKey.escape): () =>
-                    _close(restoreFocus: true),
-              },
-              child: AnimatedBuilder(
-                animation: _controller,
-                builder: (context, _) {
-                  return SizedBox(
-                    width: boxWidth,
-                    height: boxHeight,
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      alignment: Alignment.center,
-                      children: [
-                        for (var i = 0; i < count; i++)
-                          _buildRadialDrop(
-                            item: widget.items[i],
-                            index: i,
-                            count: count,
-                            centerX: centerX,
-                            centerY: centerY,
-                            radiusX: radiusX,
-                            radiusY: radiusY,
-                            nodeWidth: nodeWidth,
-                            nodeHeight: nodeHeight,
-                            reduceMotion: reduceMotion,
-                          ),
-                        _LiquidTriggerButton(
-                          isOpen: _isOpen,
-                          reduceMotion: reduceMotion,
-                          icon: widget.activeIcon,
-                          label: widget.activeLabel,
-                          onPressed: _close,
-                        ),
-                      ],
-                    ),
-                  );
+          child: TapRegion(
+            groupId: _tapRegionGroupId,
+            child: RepaintBoundary(
+              child: CallbackShortcuts(
+                bindings: {
+                  const SingleActivator(LogicalKeyboardKey.escape): () =>
+                      _close(restoreFocus: true),
                 },
+                child: AnimatedBuilder(
+                  animation: _controller,
+                  builder: (context, _) {
+                    return SizedBox(
+                      width: boxWidth,
+                      height: boxHeight,
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        alignment: Alignment.center,
+                        children: [
+                          for (var i = 0; i < count; i++)
+                            _buildRadialDrop(
+                              item: widget.items[i],
+                              index: i,
+                              count: count,
+                              centerX: centerX,
+                              centerY: centerY,
+                              radiusX: radiusX,
+                              radiusY: radiusY,
+                              nodeWidth: nodeWidth,
+                              nodeHeight: nodeHeight,
+                              reduceMotion: reduceMotion,
+                            ),
+                          _LiquidTriggerButton(
+                            isOpen: _isOpen,
+                            reduceMotion: reduceMotion,
+                            icon: widget.activeIcon,
+                            label: widget.activeLabel,
+                            onPressed: _close,
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
               ),
             ),
           ),
