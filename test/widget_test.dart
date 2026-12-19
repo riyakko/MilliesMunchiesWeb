@@ -16,7 +16,7 @@ void main() {
       ProviderScope(
         child: MaterialApp(
           theme: AppTheme.light(),
-          home: StorefrontHomeScreen(),
+          home: const StorefrontHomeScreen(),
         ),
       ),
     );
@@ -36,7 +36,7 @@ void main() {
       ProviderScope(
         child: MaterialApp(
           theme: AppTheme.light(),
-          home: StorefrontHomeScreen(),
+          home: const StorefrontHomeScreen(),
         ),
       ),
     );

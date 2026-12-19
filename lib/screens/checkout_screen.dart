@@ -5,8 +5,11 @@ import 'package:intl/intl.dart';
 
 import '../features/auth/auth_controller.dart';
 import '../features/cart/cart_controller.dart';
+import '../models/checkout_voucher.dart';
+import '../models/delivery_zone.dart';
 import '../services/bakery_service.dart';
 import '../theme/theme.dart';
+import '../widgets/checkout_voucher_selector.dart';
 
 class CheckoutScreen extends ConsumerStatefulWidget {
   const CheckoutScreen({super.key});
@@ -19,15 +22,22 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nameController;
   late final TextEditingController _phoneController;
+  late final TextEditingController _emailController;
   late final TextEditingController _addressController;
+  late final TextEditingController _notesController;
   late DateTime _deliveryDate;
   String? _deliveryTime;
   String _paymentMethod = 'cash';
   List<String> _deliverySlots = const [];
+  List<DeliveryZone> _deliveryZones = const [];
+  String _pickupInstructions = 'Please collect your order from the bakery.';
+  String _fulfillmentMethod = 'delivery';
+  int? _selectedDeliveryZoneId;
   bool _saveAddress = true;
   bool _loadingSlots = true;
   bool _submitting = false;
   String? _errorMessage;
+  CheckoutVoucher? _selectedVoucher;
 
   @override
   void initState() {
@@ -35,23 +45,31 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     final profile = ref.read(authControllerProvider).profile;
     _nameController = TextEditingController(text: profile?.username ?? '');
     _phoneController = TextEditingController(text: profile?.phone ?? '');
+    _emailController = TextEditingController(
+      text: profile?.email.isNotEmpty == true
+          ? profile!.email
+          : ref.read(authControllerProvider).user?.email ?? '',
+    );
     _addressController = TextEditingController(text: profile?.address ?? '');
+    _notesController = TextEditingController();
     _deliveryDate = DateTime.now().add(const Duration(days: 2));
     while (_deliveryDate.weekday == DateTime.sunday) {
       _deliveryDate = _deliveryDate.add(const Duration(days: 1));
     }
-    _loadDeliverySlots();
+    _loadFulfillmentOptions();
   }
 
   @override
   void dispose() {
     _nameController.dispose();
     _phoneController.dispose();
+    _emailController.dispose();
     _addressController.dispose();
+    _notesController.dispose();
     super.dispose();
   }
 
-  Future<void> _loadDeliverySlots() async {
+  Future<void> _loadFulfillmentOptions() async {
     final service = ref.read(bakeryServiceProvider);
     if (service == null) {
       setState(() {
@@ -61,11 +79,21 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       return;
     }
     try {
-      final slots = await service.fetchDeliverySlots();
+      final results = await Future.wait([
+        service.fetchDeliverySlots(),
+        service.fetchDeliveryZones(),
+        service.fetchPickupInstructions(),
+      ]);
       if (!mounted) return;
+      final slots = results[0] as List<String>;
+      final zones = results[1] as List<DeliveryZone>;
       setState(() {
         _deliverySlots = slots;
         _deliveryTime = slots.isEmpty ? null : slots.first;
+        _deliveryZones = zones;
+        _selectedDeliveryZoneId = zones.isEmpty ? null : zones.first.id;
+        _pickupInstructions = results[2] as String;
+        if (zones.isEmpty) _fulfillmentMethod = 'pickup';
         _loadingSlots = false;
       });
     } catch (error) {
@@ -98,11 +126,14 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       setState(() => _errorMessage = 'No delivery times are available yet.');
       return;
     }
+    if (_fulfillmentMethod == 'delivery' && _selectedDeliveryZoneId == null) {
+      setState(() => _errorMessage = 'Choose a delivery area to continue.');
+      return;
+    }
     final service = ref.read(bakeryServiceProvider);
     final auth = ref.read(authControllerProvider);
-    if (service == null || auth.profile == null) {
-      setState(
-          () => _errorMessage = 'Please sign in again before checking out.');
+    if (service == null) {
+      setState(() => _errorMessage = 'Online ordering is not configured.');
       return;
     }
 
@@ -111,7 +142,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       _errorMessage = null;
     });
     try {
-      if (_saveAddress &&
+      if (_fulfillmentMethod == 'delivery' &&
+          _saveAddress &&
+          auth.profile != null &&
           _addressController.text.trim() != auth.profile!.address) {
         final saved =
             await ref.read(authControllerProvider.notifier).updateProfile(
@@ -148,17 +181,30 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         items: items,
         customBoxes: customBoxes,
         customerName: _nameController.text.trim(),
-        customerPhone: _phoneController.text,
-        customerAddress: _addressController.text.trim(),
+        customerPhone: _phoneController.text.trim(),
+        customerAddress: _fulfillmentMethod == 'pickup'
+            ? _pickupInstructions
+            : _addressController.text.trim(),
         deliveryDate: DateFormat('yyyy-MM-dd').format(_deliveryDate),
         deliveryTime: _deliveryTime!,
         paymentMethod: _paymentMethod,
+        customerEmail: _emailController.text.trim(),
+        deliveryNotes: _notesController.text.trim(),
+        voucherCode: auth.isAuthenticated ? _selectedVoucher?.code : null,
+        fulfillmentMethod: _fulfillmentMethod,
+        deliveryZoneId: _selectedDeliveryZoneId,
       );
       ref.read(cartControllerProvider.notifier).clear();
       if (mounted) {
-        context.go('/orders');
+        context.go(auth.isAuthenticated ? '/orders' : '/');
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Your order has been placed.')),
+          SnackBar(
+            content: Text(
+              auth.isAuthenticated
+                  ? 'Your order has been placed.'
+                  : 'Your guest order has been placed.',
+            ),
+          ),
         );
       }
     } catch (error) {
@@ -171,14 +217,43 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     }
   }
 
+  void _prefillProfile(AuthSessionState auth) {
+    final profile = auth.profile;
+    if (profile == null) return;
+    if (_nameController.text.trim().isEmpty) {
+      _nameController.text = profile.username;
+    }
+    if (_phoneController.text.trim().isEmpty) {
+      _phoneController.text = profile.phone ?? '';
+    }
+    if (_emailController.text.trim().isEmpty) {
+      _emailController.text =
+          profile.email.isNotEmpty ? profile.email : auth.user?.email ?? '';
+    }
+    if (_addressController.text.trim().isEmpty) {
+      _addressController.text = profile.address ?? '';
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final cart = ref.watch(cartControllerProvider);
     final auth = ref.watch(authControllerProvider);
+    final service = ref.watch(bakeryServiceProvider);
+    ref.listen<AuthSessionState>(authControllerProvider, (_, next) {
+      if (next.isAuthenticated) _prefillProfile(next);
+    });
     final subtotal = cart.values.fold<double>(
       0,
       (total, line) => total + line.price * line.quantity,
     );
+    final deliveryFee = _selectedDeliveryFee;
+    final adjustedDiscount = _selectedVoucher?.discountFor(
+          subtotal,
+          deliveryFee: deliveryFee,
+        ) ??
+        0;
+    final total = subtotal + deliveryFee - adjustedDiscount;
 
     return Scaffold(
       appBar: AppBar(
@@ -212,7 +287,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                       LayoutBuilder(
                         builder: (context, constraints) {
                           final stacked = constraints.maxWidth < 720;
-                          final details = _deliveryDetails();
+                          final details =
+                              _deliveryDetails(auth.isAuthenticated);
                           final payment = _paymentDetails();
                           if (stacked) {
                             return Column(
@@ -234,14 +310,36 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                         },
                       ),
                       const SizedBox(height: AppSpacing.lg),
-                      _orderSummary(cart, subtotal),
+                      CheckoutVoucherSelector(
+                        key: ValueKey(auth.user?.id ?? 'guest-vouchers'),
+                        service: service,
+                        userId: auth.isAuthenticated ? auth.user?.id : null,
+                        subtotal: subtotal,
+                        deliveryFee: deliveryFee,
+                        fulfillmentMethod: _fulfillmentMethod,
+                        deliveryZoneId: _selectedDeliveryZoneId,
+                        selectedVoucher: _selectedVoucher,
+                        onChanged: (voucher) =>
+                            setState(() => _selectedVoucher = voucher),
+                      ),
+                      const SizedBox(height: AppSpacing.lg),
+                      _orderSummary(
+                        cart,
+                        subtotal,
+                        deliveryFee: deliveryFee,
+                        discount: adjustedDiscount,
+                        total: total,
+                      ),
                       if (_errorMessage != null) ...[
                         const SizedBox(height: AppSpacing.md),
                         _ErrorBanner(message: _errorMessage!),
                       ],
                       const SizedBox(height: AppSpacing.lg),
                       FilledButton.icon(
-                        onPressed: _submitting || _loadingSlots
+                        onPressed: _submitting ||
+                                _loadingSlots ||
+                                (_fulfillmentMethod == 'delivery' &&
+                                    _selectedDeliveryZoneId == null)
                             ? null
                             : () => _placeOrder(cart),
                         icon: _submitting
@@ -260,7 +358,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                       ),
                       const SizedBox(height: AppSpacing.md),
                       Text(
-                        'Signed in as ${auth.profile?.username ?? auth.user?.email ?? 'Customer'}',
+                        auth.isAuthenticated
+                            ? 'Signed in as ${auth.profile?.username ?? auth.user?.email ?? 'Customer'}'
+                            : 'Checking out as a guest',
                         textAlign: TextAlign.center,
                         style: AppText.muted,
                       ),
@@ -272,15 +372,92 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     );
   }
 
-  Widget _deliveryDetails() => Card(
+  double get _selectedDeliveryFee {
+    for (final zone in _deliveryZones) {
+      if (zone.id == _selectedDeliveryZoneId && zone.isActive) {
+        return zone.fee;
+      }
+    }
+    return 0;
+  }
+
+  Widget _deliveryDetails(bool isAuthenticated) => Card(
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.lg),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Delivery details',
+              Text('Customer details',
                   style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: AppSpacing.md),
+              RadioGroup<String>(
+                groupValue: _fulfillmentMethod,
+                onChanged: (value) {
+                  if (value != null) {
+                    setState(() {
+                      _fulfillmentMethod = value;
+                      if (value != 'delivery' &&
+                          _selectedVoucher?.type ==
+                              CheckoutVoucherType.freeDelivery) {
+                        _selectedVoucher = null;
+                      }
+                    });
+                  }
+                },
+                child: const Row(
+                  children: [
+                    Expanded(
+                      child: RadioListTile<String>(
+                        contentPadding: EdgeInsets.zero,
+                        value: 'delivery',
+                        title: Text('Delivery'),
+                      ),
+                    ),
+                    Expanded(
+                      child: RadioListTile<String>(
+                        contentPadding: EdgeInsets.zero,
+                        value: 'pickup',
+                        title: Text('Pickup'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (_fulfillmentMethod == 'delivery') ...[
+                if (_deliveryZones.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                    child: Text(
+                      'Delivery areas are not configured yet. Choose pickup or check back later.',
+                      style: AppText.muted,
+                    ),
+                  )
+                else
+                  DropdownButtonFormField<int>(
+                    initialValue: _selectedDeliveryZoneId,
+                    decoration:
+                        const InputDecoration(labelText: 'Delivery area'),
+                    items: _deliveryZones
+                        .map((zone) => DropdownMenuItem(
+                              value: zone.id,
+                              child: Text(
+                                  '${zone.name} · ${_money(zone.fee)} delivery'),
+                            ))
+                        .toList(),
+                    validator: (value) =>
+                        value == null ? 'Choose a delivery area.' : null,
+                    onChanged: (value) {
+                      setState(() {
+                        _selectedDeliveryZoneId = value;
+                        if (_selectedVoucher?.type ==
+                            CheckoutVoucherType.freeDelivery) {
+                          _selectedVoucher = null;
+                        }
+                      });
+                    },
+                  ),
+                const SizedBox(height: AppSpacing.md),
+              ],
               TextFormField(
                 controller: _nameController,
                 textCapitalization: TextCapitalization.words,
@@ -294,43 +471,89 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 controller: _phoneController,
                 keyboardType: TextInputType.phone,
                 decoration: const InputDecoration(labelText: 'Phone number'),
-                validator: (value) => (value?.trim().length ?? 0) > 40
-                    ? 'Phone number must be 40 characters or fewer.'
-                    : null,
-              ),
-              const SizedBox(height: AppSpacing.md),
-              TextFormField(
-                controller: _addressController,
-                textCapitalization: TextCapitalization.words,
-                maxLines: 3,
-                decoration: const InputDecoration(
-                  labelText: 'Full delivery address',
-                  hintText: 'House/unit, street, barangay, city, province',
-                ),
                 validator: (value) {
-                  final address = value?.trim() ?? '';
-                  if (address.length < 10) {
-                    return 'Please enter a complete delivery address.';
-                  }
-                  if (address.length > 255) {
-                    return 'Address must be 255 characters or fewer.';
+                  final phone = value?.trim() ?? '';
+                  final digits = phone.replaceAll(RegExp(r'\D'), '');
+                  if (phone.isEmpty) return 'Please enter your phone number.';
+                  if (!RegExp(r'^[+0-9][0-9\s()-]{6,39}$').hasMatch(phone) ||
+                      digits.length < 7 ||
+                      digits.length > 15) {
+                    return 'Enter a valid phone number.';
                   }
                   return null;
                 },
               ),
-              CheckboxListTile(
-                contentPadding: EdgeInsets.zero,
-                controlAffinity: ListTileControlAffinity.leading,
-                title: const Text('Save this address to my profile'),
-                value: _saveAddress,
-                onChanged: (value) =>
-                    setState(() => _saveAddress = value ?? false),
+              const SizedBox(height: AppSpacing.md),
+              TextFormField(
+                controller: _emailController,
+                keyboardType: TextInputType.emailAddress,
+                decoration: const InputDecoration(
+                  labelText: 'Email address (optional)',
+                ),
+                validator: (value) {
+                  final email = value?.trim() ?? '';
+                  if (email.isNotEmpty &&
+                      !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
+                    return 'Enter a valid email address.';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: AppSpacing.md),
+              if (_fulfillmentMethod == 'delivery')
+                TextFormField(
+                  controller: _addressController,
+                  textCapitalization: TextCapitalization.words,
+                  maxLines: 3,
+                  decoration: const InputDecoration(
+                    labelText: 'Full delivery address',
+                    hintText: 'House/unit, street, barangay, city, province',
+                  ),
+                  validator: (value) {
+                    if (_fulfillmentMethod != 'delivery') return null;
+                    final address = value?.trim() ?? '';
+                    if (address.length < 10) {
+                      return 'Please enter a complete delivery address.';
+                    }
+                    if (address.length > 255) {
+                      return 'Address must be 255 characters or fewer.';
+                    }
+                    return null;
+                  },
+                )
+              else
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.storefront_outlined),
+                  title: const Text('Pickup instructions'),
+                  subtitle: Text(_pickupInstructions),
+                ),
+              if (_fulfillmentMethod == 'delivery' && isAuthenticated) ...[
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  title: const Text('Save this address to my profile'),
+                  value: _saveAddress,
+                  onChanged: (value) =>
+                      setState(() => _saveAddress = value ?? false),
+                ),
+              ],
+              const SizedBox(height: AppSpacing.md),
+              TextFormField(
+                controller: _notesController,
+                maxLength: 255,
+                maxLines: 2,
+                decoration: const InputDecoration(
+                  labelText: 'Order notes (optional)',
+                ),
               ),
               const Divider(),
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.calendar_month_outlined),
-                title: const Text('Shipping date'),
+                title: Text(_fulfillmentMethod == 'pickup'
+                    ? 'Pickup date'
+                    : 'Delivery date'),
                 subtitle:
                     Text(DateFormat('EEE, MMM d, yyyy').format(_deliveryDate)),
                 trailing: const Icon(Icons.edit_calendar_outlined),
@@ -343,7 +566,11 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               else
                 DropdownButtonFormField<String>(
                   initialValue: _deliveryTime,
-                  decoration: const InputDecoration(labelText: 'Shipping time'),
+                  decoration: InputDecoration(
+                    labelText: _fulfillmentMethod == 'pickup'
+                        ? 'Pickup time'
+                        : 'Delivery time',
+                  ),
                   items: _deliverySlots
                       .map((slot) => DropdownMenuItem(
                             value: slot,
@@ -422,7 +649,14 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         ),
       );
 
-  Widget _orderSummary(Map<String, CartLine> cart, double subtotal) => Card(
+  Widget _orderSummary(
+    Map<String, CartLine> cart,
+    double subtotal, {
+    required double deliveryFee,
+    required double discount,
+    required double total,
+  }) =>
+      Card(
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.lg),
           child: Column(
@@ -447,8 +681,36 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
+                  const Text('Subtotal'),
+                  Text(_money(subtotal)),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(_fulfillmentMethod == 'pickup'
+                      ? 'Pickup'
+                      : 'Delivery fee'),
+                  Text(_fulfillmentMethod == 'pickup'
+                      ? '₱0.00'
+                      : _money(deliveryFee)),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text('Discount'),
+                  Text('-${_money(discount)}'),
+                ],
+              ),
+              const Divider(),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
                   Text('Total', style: Theme.of(context).textTheme.titleMedium),
-                  Text(_money(subtotal), style: AppText.price),
+                  Text(_money(total), style: AppText.price),
                 ],
               ),
             ],
@@ -477,7 +739,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   String _money(double amount) => NumberFormat.currency(
         locale: 'en_PH',
         symbol: '₱',
-        decimalDigits: amount % 1 == 0 ? 0 : 2,
+        decimalDigits: 2,
       ).format(amount);
 }
 

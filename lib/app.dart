@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'router/app_router.dart';
 import 'theme/theme.dart';
+import 'widgets/order_status_notification_listener.dart';
 
 class MilliesApp extends ConsumerWidget {
   const MilliesApp({super.key});
@@ -14,6 +15,9 @@ class MilliesApp extends ConsumerWidget {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       routerConfig: ref.watch(routerProvider),
+      builder: (context, child) => OrderStatusNotificationListener(
+        child: child ?? const SizedBox.shrink(),
+      ),
     );
   }
 }

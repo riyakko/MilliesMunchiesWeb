@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -5,11 +7,25 @@ import 'package:go_router/go_router.dart';
 
 import '../features/auth/auth_controller.dart';
 import '../services/bakery_service.dart';
+import 'admin_delivery_panel.dart';
+import 'admin_inventory_panel.dart';
 import 'admin_dashboard_panel.dart';
+import 'admin_voucher_panel.dart';
 import '../theme/theme.dart';
+import '../models/ingredient.dart';
+import '../models/product_recipe.dart';
+import '../services/inventory_service.dart';
 import '../widgets/status_pill.dart';
 
-enum OperationsTab { dashboard, orders, menu, stock }
+enum OperationsTab {
+  dashboard,
+  orders,
+  menu,
+  inventory,
+  vouchers,
+  delivery,
+  stock,
+}
 
 class OperationsScreen extends ConsumerStatefulWidget {
   const OperationsScreen({super.key, required this.initialTab});
@@ -35,6 +51,9 @@ class _OperationsScreenState extends ConsumerState<OperationsScreen>
             OperationsTab.dashboard,
             OperationsTab.orders,
             OperationsTab.menu,
+            OperationsTab.inventory,
+            OperationsTab.vouchers,
+            OperationsTab.delivery,
           ]
         : [OperationsTab.orders, OperationsTab.stock];
     final requestedIndex = _availableTabs.indexOf(widget.initialTab);
@@ -63,6 +82,15 @@ class _OperationsScreenState extends ConsumerState<OperationsScreen>
               icon: Icon(Icons.receipt_long_outlined), text: 'Orders');
         case OperationsTab.menu:
           return const Tab(icon: Icon(Icons.cake_outlined), text: 'Catalog');
+        case OperationsTab.inventory:
+          return const Tab(
+              icon: Icon(Icons.inventory_2_outlined), text: 'Inventory');
+        case OperationsTab.vouchers:
+          return const Tab(
+              icon: Icon(Icons.local_offer_outlined), text: 'Vouchers');
+        case OperationsTab.delivery:
+          return const Tab(
+              icon: Icon(Icons.delivery_dining_outlined), text: 'Delivery');
         case OperationsTab.stock:
           return const Tab(
               icon: Icon(Icons.inventory_2_outlined), text: 'Stock');
@@ -76,7 +104,11 @@ class _OperationsScreenState extends ConsumerState<OperationsScreen>
           icon: const Icon(Icons.storefront_outlined),
         ),
         title: const Text('Bakery Operations'),
-        bottom: TabBar(controller: _tabs, tabs: tabNames),
+        bottom: TabBar(
+          controller: _tabs,
+          isScrollable: true,
+          tabs: tabNames,
+        ),
       ),
       body: TabBarView(
         controller: _tabs,
@@ -86,6 +118,9 @@ class _OperationsScreenState extends ConsumerState<OperationsScreen>
               OperationsTab.dashboard => const AdminDashboardPanel(),
               OperationsTab.orders => _OrdersPanel(activeOnly: !_isAdmin),
               OperationsTab.menu => const _MenuPanel(),
+              OperationsTab.inventory => const AdminInventoryPanel(),
+              OperationsTab.vouchers => const AdminVoucherPanel(),
+              OperationsTab.delivery => const AdminDeliveryPanel(),
               OperationsTab.stock => const _StockPanel(),
             },
         ],
@@ -124,6 +159,7 @@ class _OrdersPanel extends ConsumerStatefulWidget {
 class _OrdersPanelState extends ConsumerState<_OrdersPanel> {
   final _searchController = TextEditingController();
   List<BakeryOrder> _orders = const [];
+  StreamSubscription<List<BakeryOrder>>? _ordersSubscription;
   String _statusFilter = 'All statuses';
   bool _loading = true;
   String? _error;
@@ -136,6 +172,7 @@ class _OrdersPanelState extends ConsumerState<_OrdersPanel> {
 
   @override
   void dispose() {
+    unawaited(_ordersSubscription?.cancel());
     _searchController.dispose();
     super.dispose();
   }
@@ -149,18 +186,34 @@ class _OrdersPanelState extends ConsumerState<_OrdersPanel> {
       });
       return;
     }
+    await _ordersSubscription?.cancel();
     setState(() {
       _loading = true;
       _error = null;
     });
-    try {
-      final orders = await service.fetchOrders(activeOnly: widget.activeOnly);
-      if (mounted) setState(() => _orders = orders);
-    } catch (error) {
-      if (mounted) setState(() => _error = friendlyServiceError(error));
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
+    _ordersSubscription = service.watchOrders().listen(
+      (orders) {
+        if (!mounted) return;
+        final visibleOrders = widget.activeOnly
+            ? orders
+                .where((order) =>
+                    !{'Completed', 'Cancelled'}.contains(order.status))
+                .toList()
+            : orders;
+        setState(() {
+          _orders = visibleOrders;
+          _loading = false;
+          _error = null;
+        });
+      },
+      onError: (Object error) {
+        if (!mounted) return;
+        setState(() {
+          _loading = false;
+          _error = friendlyServiceError(error);
+        });
+      },
+    );
   }
 
   Future<void> _setStatus(BakeryOrder order, String status) async {
@@ -174,7 +227,6 @@ class _OrdersPanelState extends ConsumerState<_OrdersPanel> {
           ..showSnackBar(
               SnackBar(content: Text('Order #${order.id}: $status')));
       }
-      await _loadOrders();
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -193,7 +245,8 @@ class _OrdersPanelState extends ConsumerState<_OrdersPanel> {
       final matchesCustomer = query.isEmpty ||
           order.customerName.toLowerCase().contains(query) ||
           order.id.toString().contains(query) ||
-          (order.customerPhone?.toLowerCase().contains(query) ?? false);
+          (order.customerPhone?.toLowerCase().contains(query) ?? false) ||
+          (order.customerEmail?.toLowerCase().contains(query) ?? false);
       return matchesStatus && matchesCustomer;
     }).toList();
 
@@ -290,16 +343,25 @@ class _OrdersPanelState extends ConsumerState<_OrdersPanel> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text('Customer: ${order.customerName}'),
+                if (order.isGuest)
+                  const Chip(
+                    visualDensity: VisualDensity.compact,
+                    label: Text('Guest checkout'),
+                  ),
                 if (order.customerPhone?.isNotEmpty ?? false)
                   Text('Phone: ${order.customerPhone}'),
+                if (order.customerEmail?.isNotEmpty ?? false)
+                  Text('Email: ${order.customerEmail}'),
                 if (order.customerAddress?.isNotEmpty ?? false)
                   Text('Address: ${order.customerAddress}'),
+                if (order.deliveryNotes?.isNotEmpty ?? false)
+                  Text('Notes: ${order.deliveryNotes}'),
                 Text(
                   'Placed: ${DateFormat('MMM d, yyyy · h:mm a').format(order.createdAt.toLocal())}',
                 ),
                 if (order.deliveryDate != null)
                   Text(
-                    'Scheduled: ${order.deliveryDate}${order.deliveryTime == null ? '' : ' · ${order.deliveryTime}'}',
+                    '${order.fulfillmentMethod == 'pickup' ? 'Pickup' : 'Delivery'}${order.deliveryZoneName == null ? '' : ' · ${order.deliveryZoneName}'}: ${order.deliveryDate}${order.deliveryTime == null ? '' : ' · ${order.deliveryTime}'}',
                   ),
                 Text('Payment: ${_paymentLabel(order.paymentMethod)}'),
                 const Divider(height: AppSpacing.xl),
@@ -315,6 +377,13 @@ class _OrdersPanelState extends ConsumerState<_OrdersPanel> {
                     ),
                   ),
                 const Divider(height: AppSpacing.xl),
+                Text('Subtotal: ${_money(order.subtotal)}'),
+                if (order.deliveryFee > 0)
+                  Text('Delivery fee: ${_money(order.deliveryFee)}'),
+                if (order.voucherCode?.isNotEmpty ?? false)
+                  Text('Voucher: ${order.voucherCode}'),
+                if (order.discountAmount > 0)
+                  Text('Discount: -${_money(order.discountAmount)}'),
                 Text('Total: ${_money(order.total)}',
                     style: Theme.of(context).textTheme.titleMedium),
               ],
@@ -361,10 +430,21 @@ class _OrderAdminCard extends StatelessWidget {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Order #${order.id}',
-                          style: Theme.of(context).textTheme.titleMedium),
+                      Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: AppSpacing.sm,
+                        children: [
+                          Text('Order #${order.id}',
+                              style: Theme.of(context).textTheme.titleMedium),
+                          if (order.isGuest)
+                            const Chip(
+                              visualDensity: VisualDensity.compact,
+                              label: Text('Guest'),
+                            ),
+                        ],
+                      ),
                       Text(
-                        '${order.customerName} · ${DateFormat('MMM d, yyyy · h:mm a').format(order.createdAt.toLocal())}',
+                        '${order.customerName} · ${order.fulfillmentMethod == 'pickup' ? 'Pickup' : 'Delivery'} · ${DateFormat('MMM d, yyyy · h:mm a').format(order.createdAt.toLocal())}',
                         style: AppText.muted,
                       ),
                     ],
@@ -717,6 +797,13 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
                 onPressed: _loading ? null : _loadMenu,
                 icon: const Icon(Icons.refresh),
               ),
+              OutlinedButton.icon(
+                onPressed: ref.read(inventoryServiceProvider) == null
+                    ? null
+                    : _editCookieFlavorRecipes,
+                icon: const Icon(Icons.cookie_outlined),
+                label: const Text('Cookie recipes'),
+              ),
               FilledButton.icon(
                 onPressed: _categories.isEmpty ? null : () => _editProduct(),
                 icon: const Icon(Icons.add),
@@ -758,6 +845,7 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
       context: context,
       builder: (context) => _ProductEditor(
         service: service,
+        inventoryService: ref.read(inventoryServiceProvider),
         categories: _categories,
         product: product,
       ),
@@ -766,6 +854,19 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
       await _loadMenu();
       if (mounted) _showMessage('Menu item saved.');
     }
+  }
+
+  Future<void> _editCookieFlavorRecipes() async {
+    final service = ref.read(bakeryServiceProvider);
+    final inventoryService = ref.read(inventoryServiceProvider);
+    if (service == null || inventoryService == null) return;
+    await showDialog<void>(
+      context: context,
+      builder: (context) => _CookieFlavorRecipeEditor(
+        service: service,
+        inventoryService: inventoryService,
+      ),
+    );
   }
 
   Future<void> _toggleAvailability(
@@ -783,6 +884,7 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
         category: product.category,
         imagePath: product.imagePath,
         availability: availability,
+        ingredients: product.ingredients,
         stockQuantity: product.stockQuantity,
       );
       await _loadMenu();
@@ -879,11 +981,13 @@ class _MenuProductCard extends StatelessWidget {
 class _ProductEditor extends StatefulWidget {
   const _ProductEditor({
     required this.service,
+    required this.inventoryService,
     required this.categories,
     this.product,
   });
 
   final BakeryService service;
+  final InventoryService? inventoryService;
   final List<Map<String, dynamic>> categories;
   final MenuProduct? product;
 
@@ -896,10 +1000,15 @@ class _ProductEditorState extends State<_ProductEditor> {
   late final TextEditingController _name;
   late final TextEditingController _description;
   late final TextEditingController _price;
+  late final TextEditingController _ingredients;
   late final TextEditingController _stockQuantity;
   late final TextEditingController _imagePath;
   late String _category;
   late bool _available;
+  final List<_RecipeDraft> _recipes = [];
+  List<Ingredient> _availableIngredients = const [];
+  bool _loadingIngredients = true;
+  String? _ingredientError;
   bool _saving = false;
 
   @override
@@ -909,11 +1018,21 @@ class _ProductEditorState extends State<_ProductEditor> {
     _name = TextEditingController(text: product?.name ?? '');
     _description = TextEditingController(text: product?.description ?? '');
     _price = TextEditingController(text: product?.price.toString() ?? '');
+    _ingredients = TextEditingController(
+      text: product?.ingredients.join(', ') ?? '',
+    );
     _stockQuantity =
         TextEditingController(text: product?.stockQuantity?.toString() ?? '');
     _imagePath = TextEditingController(text: product?.imagePath ?? '');
     _category = product?.category ?? widget.categories.first['name'] as String;
     _available = product?.availability ?? true;
+    for (final recipe in product?.recipes ?? const []) {
+      _recipes.add(_RecipeDraft(
+        ingredientId: recipe.ingredientId,
+        quantity: recipe.quantityPerProduct,
+      ));
+    }
+    _loadIngredients();
   }
 
   @override
@@ -921,16 +1040,68 @@ class _ProductEditorState extends State<_ProductEditor> {
     _name.dispose();
     _description.dispose();
     _price.dispose();
+    _ingredients.dispose();
     _stockQuantity.dispose();
     _imagePath.dispose();
+    for (final recipe in _recipes) {
+      recipe.dispose();
+    }
     super.dispose();
+  }
+
+  Future<void> _loadIngredients() async {
+    final service = widget.inventoryService;
+    if (service == null) {
+      setState(() {
+        _loadingIngredients = false;
+        _ingredientError = 'Connect inventory to add recipe quantities.';
+      });
+      return;
+    }
+    try {
+      final ingredients = await service.fetchIngredients();
+      if (mounted) {
+        setState(() {
+          _availableIngredients = ingredients;
+          _loadingIngredients = false;
+        });
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _ingredientError = friendlyServiceError(error);
+          _loadingIngredients = false;
+        });
+      }
+    }
   }
 
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
+    if (_recipes.any((recipe) => recipe.ingredientId == null)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+            content: Text('Choose an ingredient for each recipe row.')),
+      );
+      return;
+    }
+    if (_recipes.map((recipe) => recipe.ingredientId).toSet().length !=
+        _recipes.length) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Choose each ingredient only once per recipe.'),
+        ),
+      );
+      return;
+    }
     setState(() => _saving = true);
     try {
-      await widget.service.saveProduct(
+      final recipeIngredients = _recipes
+          .map((recipe) => _ingredientFor(recipe.ingredientId))
+          .whereType<Ingredient>()
+          .map((ingredient) => ingredient.name)
+          .toList();
+      final productId = await widget.service.saveProduct(
         id: widget.product?.id,
         name: _name.text,
         description: _description.text,
@@ -938,7 +1109,23 @@ class _ProductEditorState extends State<_ProductEditor> {
         category: _category,
         imagePath: _imagePath.text,
         availability: _available,
+        ingredients: recipeIngredients.isEmpty
+            ? _ingredients.text
+                .split(',')
+                .map((ingredient) => ingredient.trim())
+                .where((ingredient) => ingredient.isNotEmpty)
+                .toList()
+            : recipeIngredients,
         stockQuantity: int.tryParse(_stockQuantity.text.trim()),
+      );
+      await widget.service.saveProductRecipes(
+        productId,
+        _recipes
+            .map((recipe) => (
+                  ingredientId: recipe.ingredientId!,
+                  quantityPerProduct: double.parse(recipe.quantity.text),
+                ))
+            .toList(),
       );
       if (mounted) Navigator.pop(context, true);
     } catch (error) {
@@ -949,6 +1136,13 @@ class _ProductEditorState extends State<_ProductEditor> {
         setState(() => _saving = false);
       }
     }
+  }
+
+  Ingredient? _ingredientFor(int? id) {
+    for (final ingredient in _availableIngredients) {
+      if (ingredient.id == id) return ingredient;
+    }
+    return null;
   }
 
   @override
@@ -976,6 +1170,127 @@ class _ProductEditorState extends State<_ProductEditor> {
                     maxLines: 3,
                     decoration: const InputDecoration(labelText: 'Description'),
                   ),
+                  const SizedBox(height: AppSpacing.md),
+                  TextFormField(
+                    controller: _ingredients,
+                    maxLines: 2,
+                    decoration: const InputDecoration(
+                      labelText: 'Ingredients (comma-separated)',
+                      hintText: 'Flour, butter, sugar',
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Recipe stock usage per item',
+                          style: Theme.of(context).textTheme.titleSmall,
+                        ),
+                      ),
+                      TextButton.icon(
+                        onPressed:
+                            _loadingIngredients || _availableIngredients.isEmpty
+                                ? null
+                                : () => setState(() {
+                                      _recipes.add(_RecipeDraft());
+                                    }),
+                        icon: const Icon(Icons.add, size: 18),
+                        label: const Text('Add'),
+                      ),
+                    ],
+                  ),
+                  if (_loadingIngredients)
+                    const LinearProgressIndicator()
+                  else if (_ingredientError != null)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        _ingredientError!,
+                        style: AppText.muted,
+                      ),
+                    )
+                  else if (_availableIngredients.isEmpty)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'Add ingredients in Inventory before setting recipes.',
+                        style: AppText.muted,
+                      ),
+                    )
+                  else if (_recipes.isEmpty)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'No recipe quantities linked. This item will not consume ingredient stock.',
+                        style: AppText.muted,
+                      ),
+                    )
+                  else
+                    for (final recipe in _recipes)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              flex: 3,
+                              child: DropdownButtonFormField<int>(
+                                initialValue: _availableIngredients.any(
+                                        (ingredient) =>
+                                            ingredient.id ==
+                                            recipe.ingredientId)
+                                    ? recipe.ingredientId
+                                    : null,
+                                isExpanded: true,
+                                decoration: const InputDecoration(
+                                  labelText: 'Ingredient',
+                                ),
+                                items: _availableIngredients
+                                    .map((ingredient) => DropdownMenuItem<int>(
+                                          value: ingredient.id,
+                                          child: Text(
+                                            '${ingredient.name} (${ingredient.unit})',
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ))
+                                    .toList(),
+                                onChanged: (value) =>
+                                    setState(() => recipe.ingredientId = value),
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.xs),
+                            Expanded(
+                              flex: 2,
+                              child: TextFormField(
+                                controller: recipe.quantity,
+                                keyboardType:
+                                    const TextInputType.numberWithOptions(
+                                  decimal: true,
+                                ),
+                                decoration: InputDecoration(
+                                  labelText: 'Qty / item',
+                                  suffixText:
+                                      _ingredientFor(recipe.ingredientId)?.unit,
+                                ),
+                                validator: (value) {
+                                  final amount = double.tryParse(value ?? '');
+                                  return amount == null || amount <= 0
+                                      ? 'Enter a positive amount.'
+                                      : null;
+                                },
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'Remove recipe row',
+                              onPressed: () => setState(() {
+                                _recipes.remove(recipe);
+                                recipe.dispose();
+                              }),
+                              icon: const Icon(Icons.close),
+                            ),
+                          ],
+                        ),
+                      ),
                   const SizedBox(height: AppSpacing.md),
                   TextFormField(
                     controller: _price,
@@ -1054,6 +1369,313 @@ class _ProductEditorState extends State<_ProductEditor> {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : const Text('Save'),
+          ),
+        ],
+      );
+}
+
+class _RecipeDraft {
+  _RecipeDraft({this.ingredientId, double? quantity})
+      : quantity = TextEditingController(
+          text: quantity == null ? '' : quantity.toString(),
+        );
+
+  int? ingredientId;
+  final TextEditingController quantity;
+
+  void dispose() => quantity.dispose();
+}
+
+class _CookieFlavorRecipeEditor extends StatefulWidget {
+  const _CookieFlavorRecipeEditor({
+    required this.service,
+    required this.inventoryService,
+  });
+
+  final BakeryService service;
+  final InventoryService inventoryService;
+
+  @override
+  State<_CookieFlavorRecipeEditor> createState() =>
+      _CookieFlavorRecipeEditorState();
+}
+
+class _CookieFlavorRecipeEditorState extends State<_CookieFlavorRecipeEditor> {
+  final _formKey = GlobalKey<FormState>();
+  List<String> _flavors = const [];
+  List<Ingredient> _ingredients = const [];
+  final Map<String, List<_RecipeDraft>> _drafts = {};
+  String? _selectedFlavor;
+  bool _loading = true;
+  bool _saving = false;
+  String? _error;
+
+  List<_RecipeDraft> get _activeDrafts =>
+      _drafts.putIfAbsent(_selectedFlavor!, () => <_RecipeDraft>[]);
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    for (final recipe in _drafts.values.expand((rows) => rows)) {
+      recipe.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final results = await Future.wait([
+        widget.service.fetchCookieFlavors(),
+        widget.inventoryService.fetchIngredients(),
+        widget.service.fetchCookieFlavorRecipes(),
+      ]);
+      final flavors = results[0] as List<String>;
+      final recipes = results[2] as Map<String, List<ProductRecipe>>;
+      if (!mounted) return;
+      setState(() {
+        _flavors = flavors;
+        _ingredients = results[1] as List<Ingredient>;
+        _selectedFlavor = flavors.isEmpty ? null : flavors.first;
+        for (final entry in recipes.entries) {
+          _drafts[entry.key] = [
+            for (final recipe in entry.value)
+              _RecipeDraft(
+                ingredientId: recipe.ingredientId,
+                quantity: recipe.quantityPerProduct,
+              ),
+          ];
+        }
+        _loading = false;
+      });
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _error = friendlyServiceError(error);
+        });
+      }
+    }
+  }
+
+  Future<void> _save() async {
+    if (_selectedFlavor == null || !_formKey.currentState!.validate()) return;
+    final drafts = _activeDrafts;
+    final ids = drafts.map((draft) => draft.ingredientId).toList();
+    if (ids.toSet().length != ids.length) {
+      setState(() => _error = 'Choose each ingredient only once per recipe.');
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await widget.service.saveCookieFlavorRecipes(
+        _selectedFlavor!,
+        drafts
+            .map((recipe) => (
+                  ingredientId: recipe.ingredientId!,
+                  quantityPerProduct: double.parse(recipe.quantity.text),
+                ))
+            .toList(),
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${_selectedFlavor!} recipe saved.')),
+        );
+        setState(() => _saving = false);
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _error = friendlyServiceError(error);
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: const Text('Cookie flavor recipes'),
+        content: SizedBox(
+          width: 500,
+          child: _loading
+              ? const Center(child: CircularProgressIndicator())
+              : _error != null && _flavors.isEmpty
+                  ? Text(_error!)
+                  : _flavors.isEmpty
+                      ? const Text('No cookie flavors are configured.')
+                      : _ingredients.isEmpty
+                          ? const Text(
+                              'Add ingredients in Inventory before setting recipes.',
+                            )
+                          : SingleChildScrollView(
+                              child: Form(
+                                key: _formKey,
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    DropdownButtonFormField<String>(
+                                      initialValue: _selectedFlavor,
+                                      decoration: const InputDecoration(
+                                        labelText: 'Cookie flavor',
+                                      ),
+                                      items: _flavors
+                                          .map((flavor) =>
+                                              DropdownMenuItem<String>(
+                                                value: flavor,
+                                                child: Text(flavor),
+                                              ))
+                                          .toList(),
+                                      onChanged: _saving
+                                          ? null
+                                          : (flavor) => setState(
+                                                () => _selectedFlavor = flavor,
+                                              ),
+                                    ),
+                                    const SizedBox(height: AppSpacing.sm),
+                                    Text(
+                                      'The selected flavors are divided evenly across a custom box; extra pieces go to the first flavors.',
+                                      style: AppText.muted,
+                                    ),
+                                    const SizedBox(height: AppSpacing.sm),
+                                    for (final recipe in _activeDrafts)
+                                      Padding(
+                                        padding: const EdgeInsets.only(
+                                          bottom: AppSpacing.sm,
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            Expanded(
+                                              flex: 3,
+                                              child:
+                                                  DropdownButtonFormField<int>(
+                                                initialValue: _ingredients.any(
+                                                        (ingredient) =>
+                                                            ingredient.id ==
+                                                            recipe.ingredientId)
+                                                    ? recipe.ingredientId
+                                                    : null,
+                                                isExpanded: true,
+                                                decoration:
+                                                    const InputDecoration(
+                                                  labelText: 'Ingredient',
+                                                ),
+                                                items: _ingredients
+                                                    .map((ingredient) =>
+                                                        DropdownMenuItem<int>(
+                                                          value: ingredient.id,
+                                                          child: Text(
+                                                            '${ingredient.name} (${ingredient.unit})',
+                                                            overflow:
+                                                                TextOverflow
+                                                                    .ellipsis,
+                                                          ),
+                                                        ))
+                                                    .toList(),
+                                                validator: (value) => value ==
+                                                        null
+                                                    ? 'Choose an ingredient.'
+                                                    : null,
+                                                onChanged: _saving
+                                                    ? null
+                                                    : (value) => setState(
+                                                          () => recipe
+                                                                  .ingredientId =
+                                                              value,
+                                                        ),
+                                              ),
+                                            ),
+                                            const SizedBox(
+                                                width: AppSpacing.xs),
+                                            Expanded(
+                                              flex: 2,
+                                              child: TextFormField(
+                                                controller: recipe.quantity,
+                                                keyboardType:
+                                                    const TextInputType
+                                                        .numberWithOptions(
+                                                  decimal: true,
+                                                ),
+                                                decoration:
+                                                    const InputDecoration(
+                                                  labelText: 'Qty / cookie',
+                                                ),
+                                                validator: (value) {
+                                                  final amount =
+                                                      double.tryParse(
+                                                          value ?? '');
+                                                  return amount == null ||
+                                                          amount <= 0
+                                                      ? 'Enter a positive amount.'
+                                                      : null;
+                                                },
+                                              ),
+                                            ),
+                                            IconButton(
+                                              tooltip: 'Remove recipe row',
+                                              onPressed: _saving
+                                                  ? null
+                                                  : () => setState(() {
+                                                        _activeDrafts
+                                                            .remove(recipe);
+                                                        recipe.dispose();
+                                                      }),
+                                              icon: const Icon(Icons.close),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    TextButton.icon(
+                                      onPressed: _saving
+                                          ? null
+                                          : () => setState(() {
+                                                _activeDrafts.add(_RecipeDraft(
+                                                  ingredientId:
+                                                      _ingredients.first.id,
+                                                ));
+                                              }),
+                                      icon: const Icon(Icons.add),
+                                      label: const Text('Add ingredient'),
+                                    ),
+                                    if (_error != null)
+                                      Text(
+                                        _error!,
+                                        style: const TextStyle(
+                                          color: AppColors.danger,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: _saving ? null : () => Navigator.pop(context),
+            child: const Text('Done'),
+          ),
+          FilledButton(
+            onPressed: _saving || _loading || _flavors.isEmpty ? null : _save,
+            child: _saving
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Text('Save recipe'),
           ),
         ],
       );

@@ -12,7 +12,7 @@
 -- ════════════════════════════════════════════════════════════════════════════
 
 -- ── Profiles (replaces `users`; passwords/sessions live in Supabase Auth) ────
-create table public.profiles (
+create table if not exists public.profiles (
   id          uuid primary key references auth.users (id) on delete cascade,
   username    text not null check (char_length(btrim(username)) between 1 and 80),
   role        text not null default 'user' check (role in ('user', 'admin')),

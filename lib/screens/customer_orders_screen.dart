@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/auth/auth_controller.dart';
 import '../services/bakery_service.dart';
 import '../theme/theme.dart';
 import '../widgets/content_container.dart';
@@ -17,41 +18,15 @@ class CustomerOrdersScreen extends ConsumerStatefulWidget {
 }
 
 class _CustomerOrdersScreenState extends ConsumerState<CustomerOrdersScreen> {
-  List<BakeryOrder> _orders = const [];
-  bool _loading = true;
-  String? _error;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadOrders();
-  }
-
-  Future<void> _loadOrders() async {
-    final service = ref.read(bakeryServiceProvider);
-    if (service == null) {
-      setState(() {
-        _loading = false;
-        _error = 'Online ordering is not configured on this device.';
-      });
-      return;
-    }
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      final orders = await service.fetchOrders(mineOnly: true);
-      if (mounted) setState(() => _orders = orders);
-    } catch (error) {
-      if (mounted) setState(() => _error = friendlyServiceError(error));
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
+    final userId = ref.watch(authControllerProvider).user?.id;
+    if (userId == null) {
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+    final ordersAsync = ref.watch(customerOrdersStreamProvider(userId));
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
@@ -63,41 +38,55 @@ class _CustomerOrdersScreenState extends ConsumerState<CustomerOrdersScreen> {
         actions: [
           IconButton(
             tooltip: 'Refresh orders',
-            onPressed: _loading ? null : _loadOrders,
+            onPressed: () => _refreshOrders(userId),
             icon: const Icon(Icons.refresh),
           ),
         ],
       ),
       body: ContentContainer(
         maxWidth: 900,
-        child: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : _error != null
-                ? _MessageState(
-                    icon: Icons.cloud_off_outlined,
-                    message: _error!,
-                    action: _loadOrders,
-                  )
-                : _orders.isEmpty
-                    ? _MessageState(
-                        icon: Icons.bakery_dining_outlined,
-                        message: 'No orders just yet. Your next favorite is waiting.',
-                        action: () => context.go('/'),
-                        actionLabel: 'Browse the menu',
-                      )
-                    : RefreshIndicator(
-                        onRefresh: _loadOrders,
-                        child: ListView.separated(
-                          padding: const EdgeInsets.symmetric(vertical: 24),
-                          itemCount: _orders.length,
-                          separatorBuilder: (_, __) =>
-                              const SizedBox(height: AppSpacing.md),
-                          itemBuilder: (context, index) =>
-                              _OrderCard(order: _orders[index]),
-                        ),
-                      ),
+        child: ordersAsync.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (error, _) => _MessageState(
+            icon: Icons.cloud_off_outlined,
+            message: friendlyServiceError(error),
+            action: () => _refreshOrders(userId),
+          ),
+          data: (orders) => orders.isEmpty
+              ? _MessageState(
+                  icon: Icons.bakery_dining_outlined,
+                  message: 'No orders just yet. Your next favorite is waiting.',
+                  action: () => context.go('/'),
+                  actionLabel: 'Browse the menu',
+                )
+              : RefreshIndicator(
+                  onRefresh: () => _refreshOrders(userId),
+                  child: ListView.separated(
+                    padding: const EdgeInsets.symmetric(vertical: 24),
+                    itemCount: orders.length,
+                    separatorBuilder: (_, __) =>
+                        const SizedBox(height: AppSpacing.md),
+                    itemBuilder: (context, index) =>
+                        _OrderCard(order: orders[index]),
+                  ),
+                ),
+        ),
       ),
     );
+  }
+
+  Future<void> _refreshOrders(String userId) async {
+    final provider = customerOrdersStreamProvider(userId);
+    ref.invalidate(provider);
+    try {
+      await ref.read(provider.future);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(friendlyServiceError(error))),
+        );
+      }
+    }
   }
 }
 
@@ -108,7 +97,8 @@ class _OrderCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final date = DateFormat('MMM d, yyyy · h:mm a').format(order.createdAt.toLocal());
+    final date =
+        DateFormat('MMM d, yyyy · h:mm a').format(order.createdAt.toLocal());
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.lg),
@@ -142,11 +132,26 @@ class _OrderCard extends StatelessWidget {
             if (order.deliveryDate != null) ...[
               const SizedBox(height: AppSpacing.sm),
               Text(
-                'Pickup / delivery: ${order.deliveryDate}${order.deliveryTime == null ? '' : ' · ${order.deliveryTime}'}',
+                '${order.fulfillmentMethod == 'pickup' ? 'Pickup' : 'Delivery'}${order.deliveryZoneName == null ? '' : ' · ${order.deliveryZoneName}'}: ${order.deliveryDate}${order.deliveryTime == null ? '' : ' · ${order.deliveryTime}'}',
                 style: AppText.muted,
               ),
             ],
             const Divider(height: AppSpacing.xl),
+            if (order.voucherCode?.isNotEmpty ?? false)
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                child: Text('Voucher: ${order.voucherCode}'),
+              ),
+            if (order.discountAmount > 0) ...[
+              _moneyRow('Subtotal', order.subtotal),
+              _moneyRow('Delivery fee', order.deliveryFee),
+              _moneyRow('Discount', -order.discountAmount),
+              const Divider(height: AppSpacing.xl),
+            ] else if (order.deliveryFee > 0) ...[
+              _moneyRow('Subtotal', order.subtotal),
+              _moneyRow('Delivery fee', order.deliveryFee),
+              const Divider(height: AppSpacing.xl),
+            ],
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -165,6 +170,17 @@ class _OrderCard extends StatelessWidget {
         symbol: '₱',
         decimalDigits: amount % 1 == 0 ? 0 : 2,
       ).format(amount);
+
+  Widget _moneyRow(String label, double amount) => Padding(
+        padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(label),
+            Text(_money(amount)),
+          ],
+        ),
+      );
 }
 
 class _MessageState extends StatelessWidget {

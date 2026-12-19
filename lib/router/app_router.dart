@@ -27,10 +27,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       final isStaffRoute = location.startsWith('/staff');
       final isAdminRoute = location.startsWith('/admin');
       final isOperationsRoute = isStaffRoute || isAdminRoute;
-      final isCustomerRoute =
-          const {'/orders', '/checkout', '/settings'}.contains(location);
+      final isPrivateCustomerRoute =
+          const {'/orders', '/settings'}.contains(location);
+      final isCustomerRoute = isPrivateCustomerRoute || location == '/checkout';
 
-      if (!auth.isAuthenticated && (isOperationsRoute || isCustomerRoute)) {
+      if (!auth.isAuthenticated &&
+          (isOperationsRoute || isPrivateCustomerRoute)) {
         return '/login?redirect=${Uri.encodeComponent(location)}';
       }
 
@@ -107,6 +109,21 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/admin',
         builder: (context, state) =>
             const OperationsScreen(initialTab: OperationsTab.dashboard),
+      ),
+      GoRoute(
+        path: '/admin/inventory',
+        builder: (context, state) =>
+            const OperationsScreen(initialTab: OperationsTab.inventory),
+      ),
+      GoRoute(
+        path: '/admin/vouchers',
+        builder: (context, state) =>
+            const OperationsScreen(initialTab: OperationsTab.vouchers),
+      ),
+      GoRoute(
+        path: '/admin/delivery',
+        builder: (context, state) =>
+            const OperationsScreen(initialTab: OperationsTab.delivery),
       ),
     ],
   );

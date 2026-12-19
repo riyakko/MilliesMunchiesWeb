@@ -7,9 +7,13 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../config/app_config.dart';
 import '../features/auth/auth_controller.dart';
+import '../models/checkout_voucher.dart';
+import '../models/delivery_zone.dart';
+import '../models/product_review.dart';
 import '../services/bakery_service.dart';
 import '../theme/theme.dart';
 import '../widgets/gradient_button.dart';
+import '../widgets/checkout_voucher_selector.dart';
 import '../widgets/status_pill.dart';
 
 class StorefrontHomeScreen extends ConsumerStatefulWidget {
@@ -158,6 +162,7 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
                 description: product.description,
                 category: product.category,
                 price: product.price,
+                ingredients: product.ingredients,
                 image: service.resolveProductImage(product.imagePath) ??
                     'assets/images/product_placeholder.jpg',
               ),
@@ -340,13 +345,7 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
   }
 
   Future<void> _startCheckout() async {
-    final auth = ref.read(authControllerProvider);
     final service = ref.read(bakeryServiceProvider);
-    if (!auth.isAuthenticated) {
-      _showMessage('Sign in before placing your order.');
-      if (mounted) context.push('/login?redirect=%2F');
-      return;
-    }
     if (service == null || !_remoteMenuEnabled) {
       _showMessage('Online ordering is not configured on this device.');
       return;
@@ -380,9 +379,9 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
       context: context,
       builder: (context) => _CheckoutDialog(
         service: service,
-        profile: auth.profile,
         items: items,
         customBoxes: customBoxes,
+        subtotal: _subtotal,
         onPlaced: () {
           setState(() {
             _cart.clear();
@@ -393,8 +392,10 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
       ),
     );
     if (placedOrder == true && mounted) {
-      _showMessage(
-          'Your order is in! You can follow its progress in My Orders.');
+      final signedIn = ref.read(authControllerProvider).isAuthenticated;
+      _showMessage(signedIn
+          ? 'Your order is in! You can follow its progress in My Orders.'
+          : 'Your guest order is in. Contact the bakery for status updates.');
     }
   }
 
@@ -833,6 +834,7 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
           SizedBox(
             height: 48,
             child: ListView.separated(
+              key: const ValueKey('category-scroll'),
               scrollDirection: Axis.horizontal,
               itemCount: _categoryOptions.length,
               separatorBuilder: (_, __) => const SizedBox(width: AppSpacing.sm),
@@ -890,7 +892,7 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
                 crossAxisCount: columns,
                 crossAxisSpacing: AppSpacing.lg,
                 mainAxisSpacing: AppSpacing.lg,
-                mainAxisExtent: 400,
+                mainAxisExtent: 470,
               ),
               itemBuilder: (context, index) {
                 final product = _visibleProducts[index];
@@ -1168,6 +1170,7 @@ class _StoreProduct {
     required this.category,
     required this.price,
     required this.image,
+    this.ingredients = const [],
     this.tag,
   });
 
@@ -1177,6 +1180,7 @@ class _StoreProduct {
   final String category;
   final double price;
   final String image;
+  final List<String> ingredients;
   final String? tag;
 }
 
@@ -1203,7 +1207,7 @@ Widget _productImage(
   return Image.asset(image, width: width, height: height, fit: fit);
 }
 
-class _ProductCard extends StatefulWidget {
+class _ProductCard extends ConsumerStatefulWidget {
   const _ProductCard({
     required this.product,
     required this.quantity,
@@ -1217,80 +1221,357 @@ class _ProductCard extends StatefulWidget {
   final VoidCallback onRemove;
 
   @override
-  State<_ProductCard> createState() => _ProductCardState();
+  ConsumerState<_ProductCard> createState() => _ProductCardState();
 }
 
-class _ProductCardState extends State<_ProductCard> {
+class _ProductCardState extends ConsumerState<_ProductCard> {
+  final _reviewComment = TextEditingController();
   bool _hovering = false;
+  bool _expanded = false;
+  bool _reviewsLoaded = false;
+  bool _reviewsLoading = false;
+  bool _submittingReview = false;
+  String? _reviewError;
+  List<ProductReview> _reviews = const [];
+  int _reviewRating = 5;
+
+  @override
+  void dispose() {
+    _reviewComment.dispose();
+    super.dispose();
+  }
+
+  void _toggleExpanded() {
+    setState(() => _expanded = !_expanded);
+    if (_expanded && !_reviewsLoaded) _loadReviews();
+  }
+
+  Future<void> _loadReviews() async {
+    final productId = int.tryParse(widget.product.id);
+    final service = ref.read(bakeryServiceProvider);
+    if (productId == null || service == null) {
+      setState(() {
+        _reviewsLoaded = true;
+        _reviewError = 'Reviews are unavailable for this item.';
+      });
+      return;
+    }
+    setState(() {
+      _reviewsLoading = true;
+      _reviewError = null;
+    });
+    try {
+      final reviews = await service.fetchProductReviews(productId);
+      if (!mounted) return;
+      final mine = reviews.where((review) => review.isMine);
+      final myReview = mine.isEmpty ? null : mine.first;
+      setState(() {
+        _reviews = reviews;
+        _reviewsLoaded = true;
+        _reviewsLoading = false;
+        if (myReview != null) {
+          _reviewRating = myReview.rating;
+          _reviewComment.text = myReview.comment;
+        }
+      });
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _reviewsLoading = false;
+          _reviewError = friendlyServiceError(error);
+        });
+      }
+    }
+  }
+
+  Future<void> _submitReview() async {
+    final productId = int.tryParse(widget.product.id);
+    final service = ref.read(bakeryServiceProvider);
+    if (productId == null || service == null) return;
+    setState(() {
+      _submittingReview = true;
+      _reviewError = null;
+    });
+    try {
+      await service.saveProductReview(
+        productId: productId,
+        rating: _reviewRating,
+        comment: _reviewComment.text,
+      );
+      await _loadReviews();
+    } catch (error) {
+      if (mounted) setState(() => _reviewError = friendlyServiceError(error));
+    } finally {
+      if (mounted) setState(() => _submittingReview = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final product = widget.product;
+    final auth = ref.watch(authControllerProvider);
     return Card(
       clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(
-            flex: 11,
+            flex: 10,
             child: MouseRegion(
               onEnter: (_) => setState(() => _hovering = true),
               onExit: (_) => setState(() => _hovering = false),
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  AnimatedScale(
-                    scale: _hovering ? 1.045 : 1,
-                    duration: const Duration(milliseconds: 240),
-                    child: _productImage(product.image),
-                  ),
-                  if (product.tag != null)
-                    Positioned(
-                      left: 12,
-                      top: 12,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 11, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: AppColors.card.withValues(alpha: 0.94),
-                          borderRadius: AppRadius.pill,
-                        ),
-                        child: Text(
-                          product.tag!,
-                          style: AppText.tag
-                              .copyWith(fontSize: 10.5, letterSpacing: 0),
+              child: InkWell(
+                onTap: _toggleExpanded,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    AnimatedScale(
+                      scale: _hovering ? 1.045 : 1,
+                      duration: const Duration(milliseconds: 240),
+                      child: _productImage(product.image),
+                    ),
+                    if (product.tag != null)
+                      Positioned(
+                        left: 12,
+                        top: 12,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 11, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: AppColors.card.withValues(alpha: 0.94),
+                            borderRadius: AppRadius.pill,
+                          ),
+                          child: Text(
+                            product.tag!,
+                            style: AppText.tag
+                                .copyWith(fontSize: 10.5, letterSpacing: 0),
+                          ),
                         ),
                       ),
+                    Positioned(
+                      right: 12,
+                      top: 12,
+                      child: Icon(
+                        _expanded
+                            ? Icons.expand_less_rounded
+                            : Icons.expand_more_rounded,
+                        color: AppColors.text,
+                      ),
                     ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
           Expanded(
-            flex: 10,
+            flex: 12,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    product.name,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppText.cardName.copyWith(fontSize: 15),
-                  ),
-                  const SizedBox(height: 4),
-                  Expanded(
+                  InkWell(
+                    onTap: _toggleExpanded,
                     child: Text(
-                      product.description,
+                      product.name,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context)
-                          .textTheme
-                          .bodySmall
-                          ?.copyWith(fontSize: 11.5),
+                      style: AppText.cardName.copyWith(fontSize: 15),
                     ),
                   ),
+                  const SizedBox(height: 4),
+                  Text(
+                    product.description,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context)
+                        .textTheme
+                        .bodySmall
+                        ?.copyWith(fontSize: 11.5),
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  InkWell(
+                    onTap: _toggleExpanded,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Ingredients used',
+                          style: AppText.tag.copyWith(letterSpacing: 0),
+                        ),
+                        Icon(
+                          _expanded ? Icons.expand_less : Icons.expand_more,
+                          size: 18,
+                          color: AppColors.accent,
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (_expanded)
+                    Flexible(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.only(top: AppSpacing.xs),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (product.ingredients.isEmpty)
+                              Text(
+                                'Ingredients not listed',
+                                style: Theme.of(context).textTheme.bodySmall,
+                              )
+                            else
+                              Wrap(
+                                spacing: AppSpacing.xs,
+                                runSpacing: AppSpacing.xs,
+                                children: [
+                                  for (final ingredient in product.ingredients)
+                                    DecoratedBox(
+                                      decoration: const BoxDecoration(
+                                        color: AppColors.surface,
+                                        borderRadius: AppRadius.pill,
+                                      ),
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 3,
+                                        ),
+                                        child: Text(
+                                          ingredient,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodySmall,
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            const Divider(height: AppSpacing.lg),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    'Reviews (${_reviews.length})',
+                                    style:
+                                        AppText.tag.copyWith(letterSpacing: 0),
+                                  ),
+                                ),
+                                if (_reviews.isNotEmpty)
+                                  Text(
+                                    '${_averageRating.toStringAsFixed(1)} ★',
+                                    style: AppText.muted,
+                                  ),
+                              ],
+                            ),
+                            if (_reviewsLoading)
+                              const LinearProgressIndicator()
+                            else if (_reviewError != null)
+                              TextButton(
+                                onPressed: _loadReviews,
+                                child: Text(_reviewError!),
+                              )
+                            else if (_reviews.isEmpty)
+                              Text(
+                                'No reviews yet.',
+                                style: Theme.of(context).textTheme.bodySmall,
+                              )
+                            else
+                              for (final review in _reviews)
+                                Padding(
+                                  padding: const EdgeInsets.only(
+                                    top: AppSpacing.xs,
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        '${review.username} · ${List.filled(review.rating, '★').join()}',
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .labelSmall,
+                                      ),
+                                      if (review.comment.isNotEmpty)
+                                        Text(
+                                          review.comment,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodySmall,
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                            const SizedBox(height: AppSpacing.sm),
+                            if (auth.isAuthenticated) ...[
+                              Text(
+                                _reviews.any((review) => review.isMine)
+                                    ? 'Update your review'
+                                    : 'Leave a review',
+                                style: Theme.of(context).textTheme.labelMedium,
+                              ),
+                              Row(
+                                children: [
+                                  for (var rating = 1; rating <= 5; rating++)
+                                    IconButton(
+                                      tooltip:
+                                          '$rating star${rating == 1 ? '' : 's'}',
+                                      visualDensity: VisualDensity.compact,
+                                      constraints:
+                                          const BoxConstraints.tightFor(
+                                        width: 30,
+                                        height: 30,
+                                      ),
+                                      padding: EdgeInsets.zero,
+                                      onPressed: _submittingReview
+                                          ? null
+                                          : () => setState(
+                                                () => _reviewRating = rating,
+                                              ),
+                                      icon: Icon(
+                                        rating <= _reviewRating
+                                            ? Icons.star_rounded
+                                            : Icons.star_outline_rounded,
+                                        size: 20,
+                                        color: AppColors.gold,
+                                      ),
+                                    ),
+                                  const Spacer(),
+                                  TextButton(
+                                    onPressed: _submittingReview
+                                        ? null
+                                        : _submitReview,
+                                    child: _submittingReview
+                                        ? const SizedBox(
+                                            width: 16,
+                                            height: 16,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                            ),
+                                          )
+                                        : const Text('Save'),
+                                  ),
+                                ],
+                              ),
+                              TextField(
+                                controller: _reviewComment,
+                                maxLength: 300,
+                                maxLines: 2,
+                                decoration: const InputDecoration(
+                                  labelText: 'Your review (optional)',
+                                  isDense: true,
+                                ),
+                              ),
+                            ] else
+                              TextButton(
+                                onPressed: () => context.push(
+                                  '/login?redirect=%2F',
+                                ),
+                                child: const Text('Log in to leave a review'),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  const SizedBox(height: AppSpacing.xs),
                   Row(
                     children: [
                       Expanded(
@@ -1321,6 +1602,12 @@ class _ProductCardState extends State<_ProductCard> {
         ],
       ),
     );
+  }
+
+  double get _averageRating {
+    if (_reviews.isEmpty) return 0;
+    return _reviews.fold<int>(0, (total, review) => total + review.rating) /
+        _reviews.length;
   }
 }
 
@@ -1728,61 +2015,106 @@ class _SocialButton extends StatelessWidget {
   }
 }
 
-class _CheckoutDialog extends StatefulWidget {
+class _CheckoutDialog extends ConsumerStatefulWidget {
   const _CheckoutDialog({
     required this.service,
-    required this.profile,
     required this.items,
     required this.customBoxes,
+    required this.subtotal,
     required this.onPlaced,
   });
 
   final BakeryService service;
-  final UserProfile? profile;
   final List<Map<String, dynamic>> items;
   final List<Map<String, dynamic>> customBoxes;
+  final double subtotal;
   final VoidCallback onPlaced;
 
   @override
-  State<_CheckoutDialog> createState() => _CheckoutDialogState();
+  ConsumerState<_CheckoutDialog> createState() => _CheckoutDialogState();
 }
 
-class _CheckoutDialogState extends State<_CheckoutDialog> {
+class _CheckoutDialogState extends ConsumerState<_CheckoutDialog> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _name;
   late final TextEditingController _phone;
+  late final TextEditingController _email;
   late final TextEditingController _address;
-  late final TextEditingController _deliveryTime;
+  late final TextEditingController _notes;
   late DateTime _deliveryDate;
-  String _paymentMethod = 'Cash on delivery';
-  static const _paymentMethods = [
-    'Cash on delivery',
-    'Cash on pickup',
-    'Bank transfer',
-  ];
+  String? _deliveryTime;
+  List<String> _deliverySlots = const [];
+  List<DeliveryZone> _deliveryZones = const [];
+  String _pickupInstructions = 'Please collect your order from the bakery.';
+  String _fulfillmentMethod = 'delivery';
+  int? _selectedDeliveryZoneId;
+  CheckoutVoucher? _selectedVoucher;
+  String _paymentMethod = 'cash';
+  static const _paymentMethods = {
+    'cash': 'Cash',
+    'ewallet': 'E-wallet',
+    'card': 'Card',
+  };
+  bool _loadingSlots = true;
   bool _submitting = false;
   String? _error;
 
   @override
   void initState() {
     super.initState();
-    _name = TextEditingController(text: widget.profile?.username ?? '');
-    _phone = TextEditingController(text: widget.profile?.phone ?? '');
-    _address = TextEditingController(text: widget.profile?.address ?? '');
-    _deliveryTime = TextEditingController(text: '10:00 AM');
+    final auth = ref.read(authControllerProvider);
+    _name = TextEditingController(text: auth.profile?.username ?? '');
+    _phone = TextEditingController(text: auth.profile?.phone ?? '');
+    _email = TextEditingController(
+      text: auth.profile?.email.isNotEmpty == true
+          ? auth.profile!.email
+          : auth.user?.email ?? '',
+    );
+    _address = TextEditingController(text: auth.profile?.address ?? '');
+    _notes = TextEditingController();
     _deliveryDate = DateTime.now().add(const Duration(days: 2));
     if (_deliveryDate.weekday == DateTime.sunday) {
       _deliveryDate = _deliveryDate.add(const Duration(days: 1));
     }
+    _loadFulfillmentOptions();
   }
 
   @override
   void dispose() {
     _name.dispose();
     _phone.dispose();
+    _email.dispose();
     _address.dispose();
-    _deliveryTime.dispose();
+    _notes.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadFulfillmentOptions() async {
+    try {
+      final results = await Future.wait([
+        widget.service.fetchDeliverySlots(),
+        widget.service.fetchDeliveryZones(),
+        widget.service.fetchPickupInstructions(),
+      ]);
+      if (!mounted) return;
+      final slots = results[0] as List<String>;
+      final zones = results[1] as List<DeliveryZone>;
+      setState(() {
+        _deliverySlots = slots;
+        _deliveryTime = slots.isEmpty ? null : slots.first;
+        _deliveryZones = zones;
+        _selectedDeliveryZoneId = zones.isEmpty ? null : zones.first.id;
+        _pickupInstructions = results[2] as String;
+        if (zones.isEmpty) _fulfillmentMethod = 'pickup';
+        _loadingSlots = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loadingSlots = false;
+        _error = friendlyServiceError(error);
+      });
+    }
   }
 
   Future<void> _selectDate() async {
@@ -1800,6 +2132,14 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
   }
 
   Future<void> _placeOrder() async {
+    if (_deliverySlots.isEmpty || _deliveryTime == null) {
+      setState(() => _error = 'No pickup or delivery times are available yet.');
+      return;
+    }
+    if (_fulfillmentMethod == 'delivery' && _selectedDeliveryZoneId == null) {
+      setState(() => _error = 'Choose a delivery area to continue.');
+      return;
+    }
     if (!_formKey.currentState!.validate()) return;
     setState(() {
       _submitting = true;
@@ -1811,10 +2151,17 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
         customBoxes: widget.customBoxes,
         customerName: _name.text,
         customerPhone: _phone.text.trim(),
-        customerAddress: _address.text.trim(),
+        customerAddress: _fulfillmentMethod == 'pickup'
+            ? _pickupInstructions
+            : _address.text.trim(),
         deliveryDate: DateFormat('yyyy-MM-dd').format(_deliveryDate),
-        deliveryTime: _deliveryTime.text.trim(),
+        deliveryTime: _deliveryTime!,
         paymentMethod: _paymentMethod,
+        customerEmail: _email.text.trim(),
+        deliveryNotes: _notes.text.trim(),
+        voucherCode: _selectedVoucher?.code,
+        fulfillmentMethod: _fulfillmentMethod,
+        deliveryZoneId: _selectedDeliveryZoneId,
       );
       widget.onPlaced();
       if (mounted) Navigator.pop(context, true);
@@ -1828,110 +2175,349 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
     }
   }
 
+  void _prefillProfile(AuthSessionState auth) {
+    final profile = auth.profile;
+    if (profile == null) return;
+    if (_name.text.trim().isEmpty) _name.text = profile.username;
+    if (_phone.text.trim().isEmpty) _phone.text = profile.phone ?? '';
+    if (_email.text.trim().isEmpty) {
+      _email.text =
+          profile.email.isNotEmpty ? profile.email : auth.user?.email ?? '';
+    }
+    if (_address.text.trim().isEmpty) _address.text = profile.address ?? '';
+  }
+
   @override
-  Widget build(BuildContext context) => AlertDialog(
-        title: const Text('A few details for your order'),
-        content: SizedBox(
-          width: 440,
-          child: SingleChildScrollView(
-            child: Form(
-              key: _formKey,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextFormField(
-                    controller: _name,
-                    textCapitalization: TextCapitalization.words,
-                    decoration: const InputDecoration(labelText: 'Full name'),
-                    validator: (value) => (value?.trim().isEmpty ?? true)
-                        ? 'Please enter your name.'
-                        : null,
+  Widget build(BuildContext context) {
+    ref.listen<AuthSessionState>(authControllerProvider, (_, next) {
+      if (next.isAuthenticated) _prefillProfile(next);
+    });
+    final auth = ref.watch(authControllerProvider);
+    final deliveryFee = _selectedDeliveryFee;
+    final discount = _selectedVoucher?.discountFor(
+          widget.subtotal,
+          deliveryFee: deliveryFee,
+        ) ??
+        0;
+    final total = widget.subtotal + deliveryFee - discount;
+
+    return AlertDialog(
+      title: const Text('A few details for your order'),
+      content: SizedBox(
+        width: 440,
+        child: SingleChildScrollView(
+          child: Form(
+            key: _formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextFormField(
+                  controller: _name,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: const InputDecoration(labelText: 'Full name'),
+                  validator: (value) => (value?.trim().isEmpty ?? true)
+                      ? 'Please enter your name.'
+                      : null,
+                ),
+                const SizedBox(height: AppSpacing.md),
+                TextFormField(
+                  controller: _phone,
+                  keyboardType: TextInputType.phone,
+                  decoration: const InputDecoration(labelText: 'Mobile number'),
+                  validator: (value) {
+                    final phone = value?.trim() ?? '';
+                    final digits = phone.replaceAll(RegExp(r'\D'), '');
+                    if (phone.isEmpty) return 'Please enter your phone number.';
+                    if (!RegExp(r'^[+0-9][0-9\s()-]{6,39}$').hasMatch(phone) ||
+                        digits.length < 7 ||
+                        digits.length > 15) {
+                      return 'Enter a valid phone number.';
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: AppSpacing.md),
+                TextFormField(
+                  controller: _email,
+                  keyboardType: TextInputType.emailAddress,
+                  decoration: const InputDecoration(
+                    labelText: 'Email address (optional)',
                   ),
-                  const SizedBox(height: AppSpacing.md),
-                  TextFormField(
-                    controller: _phone,
-                    keyboardType: TextInputType.phone,
-                    decoration:
-                        const InputDecoration(labelText: 'Mobile number'),
+                  validator: (value) {
+                    final email = value?.trim() ?? '';
+                    if (email.isNotEmpty &&
+                        !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
+                            .hasMatch(email)) {
+                      return 'Enter a valid email address.';
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: AppSpacing.md),
+                RadioGroup<String>(
+                  groupValue: _fulfillmentMethod,
+                  onChanged: (value) {
+                    if (value == null) return;
+                    setState(() {
+                      _fulfillmentMethod = value;
+                      if (value != 'delivery' &&
+                          _selectedVoucher?.type ==
+                              CheckoutVoucherType.freeDelivery) {
+                        _selectedVoucher = null;
+                      }
+                    });
+                  },
+                  child: const Row(
+                    children: [
+                      Expanded(
+                        child: RadioListTile<String>(
+                          contentPadding: EdgeInsets.zero,
+                          value: 'delivery',
+                          title: Text('Delivery'),
+                        ),
+                      ),
+                      Expanded(
+                        child: RadioListTile<String>(
+                          contentPadding: EdgeInsets.zero,
+                          value: 'pickup',
+                          title: Text('Pickup'),
+                        ),
+                      ),
+                    ],
                   ),
+                ),
+                if (_fulfillmentMethod == 'delivery') ...[
+                  if (_deliveryZones.isEmpty)
+                    Text(
+                      'No delivery areas are configured. Select pickup to continue.',
+                      style: AppText.muted,
+                    )
+                  else
+                    DropdownButtonFormField<int>(
+                      initialValue: _selectedDeliveryZoneId,
+                      decoration:
+                          const InputDecoration(labelText: 'Delivery area'),
+                      items: _deliveryZones
+                          .map((zone) => DropdownMenuItem(
+                                value: zone.id,
+                                child: Text(
+                                  '${zone.name} · ${_StorefrontHomeScreenState._formatMoney(zone.fee)}',
+                                ),
+                              ))
+                          .toList(),
+                      validator: (value) =>
+                          value == null ? 'Choose a delivery area.' : null,
+                      onChanged: (value) {
+                        setState(() {
+                          _selectedDeliveryZoneId = value;
+                          if (_selectedVoucher?.type ==
+                              CheckoutVoucherType.freeDelivery) {
+                            _selectedVoucher = null;
+                          }
+                        });
+                      },
+                    ),
                   const SizedBox(height: AppSpacing.md),
                   TextFormField(
                     controller: _address,
                     maxLines: 2,
                     decoration: const InputDecoration(
-                      labelText: 'Delivery / pickup address',
+                      labelText: 'Delivery address',
                     ),
+                    validator: (value) {
+                      final address = value?.trim() ?? '';
+                      if (address.length < 10) {
+                        return 'Please enter a complete delivery address.';
+                      }
+                      if (address.length > 255) {
+                        return 'Address must be 255 characters or fewer.';
+                      }
+                      return null;
+                    },
                   ),
-                  const SizedBox(height: AppSpacing.md),
-                  TextFormField(
-                    controller: _deliveryTime,
-                    keyboardType: TextInputType.datetime,
-                    decoration: const InputDecoration(
-                      labelText: 'Requested delivery time',
-                      hintText: 'e.g. 10:00 AM',
-                    ),
-                    validator: (value) => (value?.trim().isEmpty ?? true)
-                        ? 'Please enter a requested delivery time.'
-                        : null,
-                  ),
-                  const SizedBox(height: AppSpacing.md),
+                ] else
                   ListTile(
                     contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.calendar_today_outlined),
-                    title: const Text('Requested date'),
-                    subtitle: Text(
-                        DateFormat('EEE, MMM d, yyyy').format(_deliveryDate)),
-                    trailing: const Icon(Icons.edit_calendar_outlined),
-                    onTap: _submitting ? null : _selectDate,
+                    leading: const Icon(Icons.storefront_outlined),
+                    title: const Text('Pickup instructions'),
+                    subtitle: Text(_pickupInstructions),
                   ),
+                const SizedBox(height: AppSpacing.md),
+                TextFormField(
+                  controller: _notes,
+                  maxLength: 255,
+                  maxLines: 2,
+                  decoration: const InputDecoration(
+                    labelText: 'Order notes (optional)',
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                if (_loadingSlots)
+                  const LinearProgressIndicator()
+                else if (_deliverySlots.isEmpty)
+                  const Text('No delivery times are available.')
+                else
                   DropdownButtonFormField<String>(
-                    value: _paymentMethod,
-                    decoration: const InputDecoration(
-                      labelText: 'Payment method',
+                    initialValue: _deliveryTime,
+                    decoration: InputDecoration(
+                      labelText: _fulfillmentMethod == 'pickup'
+                          ? 'Requested pickup time'
+                          : 'Requested delivery time',
                     ),
-                    items: _paymentMethods
-                        .map((method) => DropdownMenuItem(
-                              value: method,
-                              child: Text(method),
+                    items: _deliverySlots
+                        .map((slot) => DropdownMenuItem(
+                              value: slot,
+                              child: Text(slot),
                             ))
                         .toList(),
+                    validator: (value) => value == null
+                        ? 'Choose a requested delivery time.'
+                        : null,
                     onChanged: _submitting
                         ? null
-                        : (method) {
-                            if (method != null) {
-                              setState(() => _paymentMethod = method);
-                            }
-                          },
+                        : (value) => setState(() => _deliveryTime = value),
                   ),
-                  if (_error != null) ...[
-                    const SizedBox(height: AppSpacing.md),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        _error!,
-                        style: const TextStyle(color: AppColors.danger),
-                      ),
+                const SizedBox(height: AppSpacing.md),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.calendar_today_outlined),
+                  title: const Text('Requested date'),
+                  subtitle: Text(
+                      DateFormat('EEE, MMM d, yyyy').format(_deliveryDate)),
+                  trailing: const Icon(Icons.edit_calendar_outlined),
+                  onTap: _submitting ? null : _selectDate,
+                ),
+                DropdownButtonFormField<String>(
+                  initialValue: _paymentMethod,
+                  decoration: const InputDecoration(
+                    labelText: 'Payment method',
+                  ),
+                  items: _paymentMethods.entries
+                      .map((method) => DropdownMenuItem(
+                            value: method.key,
+                            child: Text(method.value),
+                          ))
+                      .toList(),
+                  onChanged: _submitting
+                      ? null
+                      : (method) {
+                          if (method != null) {
+                            setState(() => _paymentMethod = method);
+                          }
+                        },
+                ),
+                const SizedBox(height: AppSpacing.md),
+                CheckoutVoucherSelector(
+                  key: ValueKey(auth.user?.id ?? 'guest-vouchers'),
+                  service: widget.service,
+                  userId: auth.isAuthenticated ? auth.user?.id : null,
+                  subtotal: widget.subtotal,
+                  deliveryFee: deliveryFee,
+                  fulfillmentMethod: _fulfillmentMethod,
+                  deliveryZoneId: _selectedDeliveryZoneId,
+                  selectedVoucher: _selectedVoucher,
+                  onChanged: (voucher) =>
+                      setState(() => _selectedVoucher = voucher),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                _CheckoutTotalSummary(
+                  subtotal: widget.subtotal,
+                  deliveryFee: deliveryFee,
+                  discount: discount,
+                  total: total,
+                ),
+                if (_error != null) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      _error!,
+                      style: const TextStyle(color: AppColors.danger),
                     ),
-                  ],
+                  ),
                 ],
-              ),
+              ],
             ),
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: _submitting ? null : () => Navigator.pop(context, false),
-            child: const Text('Keep shopping'),
-          ),
-          FilledButton(
-            onPressed: _submitting ? null : _placeOrder,
-            child: _submitting
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Text('Place order'),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _submitting ? null : () => Navigator.pop(context, false),
+          child: const Text('Keep shopping'),
+        ),
+        FilledButton(
+          onPressed: _submitting ||
+                  _loadingSlots ||
+                  _deliverySlots.isEmpty ||
+                  (_fulfillmentMethod == 'delivery' &&
+                      _selectedDeliveryZoneId == null)
+              ? null
+              : _placeOrder,
+          child: _submitting
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Text('Place order'),
+        ),
+      ],
+    );
+  }
+
+  double get _selectedDeliveryFee {
+    for (final zone in _deliveryZones) {
+      if (zone.id == _selectedDeliveryZoneId && zone.isActive) return zone.fee;
+    }
+    return 0;
+  }
+}
+
+class _CheckoutTotalSummary extends StatelessWidget {
+  const _CheckoutTotalSummary({
+    required this.subtotal,
+    required this.deliveryFee,
+    required this.discount,
+    required this.total,
+  });
+
+  final double subtotal;
+  final double deliveryFee;
+  final double discount;
+  final double total;
+
+  @override
+  Widget build(BuildContext context) {
+    String money(double amount) => NumberFormat.currency(
+          locale: 'en_PH',
+          symbol: '₱',
+          decimalDigits: 2,
+        ).format(amount);
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(
+          children: [
+            _totalRow('Subtotal', money(subtotal)),
+            _totalRow('Delivery fee', money(deliveryFee)),
+            _totalRow('Discount', '-${money(discount)}'),
+            const Divider(),
+            _totalRow('Total', money(total), emphasize: true),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _totalRow(String label, String value, {bool emphasize = false}) => Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(label),
+          Text(
+            value,
+            style: emphasize ? AppText.price : null,
           ),
         ],
       );

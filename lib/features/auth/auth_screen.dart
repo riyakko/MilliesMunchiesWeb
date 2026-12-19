@@ -293,7 +293,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Icon(
+                            const Icon(
                               Icons.error_outline,
                               size: 18,
                               color: AppColors.danger,
