@@ -23,3 +23,10 @@ supabase/.temp/
 .env
 .env.*
 *.env
+
+# Local AI agent skills
+.agents/
+.claude/
+skills/
+data/skills/
+skills-lock.json

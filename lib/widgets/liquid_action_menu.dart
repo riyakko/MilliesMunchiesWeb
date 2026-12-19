@@ -230,26 +230,15 @@ class _LiquidActionMenuState extends State<LiquidActionMenu>
                     direction: i < mid ? -1 : 1,
                     reduceMotion: reduceMotion,
                   ),
-                Tooltip(
-                  message: 'Close categories',
-                  child: Material(
-                    color: AppColors.accentDark,
-                    shape: const CircleBorder(),
-                    elevation: 2,
-                    child: InkWell(
-                      customBorder: const CircleBorder(),
-                      onTap: () => _close(restoreFocus: true),
-                      child: const SizedBox(
-                        width: 40,
-                        height: 40,
-                        child: Icon(
-                          Icons.close_rounded,
-                          size: 18,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
+                IconButton.filled(
+                  tooltip: 'Close categories',
+                  onPressed: () => _close(restoreFocus: true),
+                  style: IconButton.styleFrom(
+                    backgroundColor: AppColors.accentDark,
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size(44, 44),
                   ),
+                  icon: const Icon(Icons.close_rounded, size: 18),
                 ),
               ],
             );
@@ -321,9 +310,9 @@ class _LiquidActionMenuState extends State<LiquidActionMenu>
     required bool reduceMotion,
   }) {
     final count = widget.items.length;
-    const nodeWidth = 88.0;
+    final nodeWidth = viewportWidth < 360 ? 80.0 : 88.0;
     const nodeHeight = 64.0;
-    final radiusX = ((viewportWidth - nodeWidth - 20) / 2).clamp(96.0, 134.0);
+    final radiusX = ((viewportWidth - nodeWidth - 20) / 2).clamp(86.0, 134.0);
     const radiusY = 92.0;
     final boxWidth = (radiusX * 2) + nodeWidth;
     const boxHeight = (radiusY * 2) + nodeHeight;

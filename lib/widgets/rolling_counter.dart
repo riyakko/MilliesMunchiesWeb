@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/theme.dart';
@@ -283,52 +284,62 @@ class _RollingCounterState extends State<RollingCounter>
             decreasedValue: '${math.max(0, widget.value - 1)}',
             onIncrease: widget.onIncrement,
             onDecrease: widget.onDecrement,
-            child: MouseRegion(
-              cursor: SystemMouseCursors.resizeUpDown,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onVerticalDragStart: (_) => _dragAccum = 0,
-                onVerticalDragUpdate: (details) {
-                  /* up is more */
-                  _dragAccum += -details.delta.dy;
-                  while (_dragAccum >= _dragStepPx) {
-                    _dragAccum -= _dragStepPx;
-                    _step(1);
-                  }
-                  while (_dragAccum <= -_dragStepPx) {
-                    _dragAccum += _dragStepPx;
-                    _step(-1);
-                  }
-                },
-                onVerticalDragEnd: (_) => _dragAccum = 0,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: SizedBox(
-                    height: widget.cellHeight,
-                    child: ShaderMask(
-                      shaderCallback: (bounds) => const LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        stops: [0.0, 0.2, 0.8, 1.0],
-                        colors: [
-                          Colors.transparent,
-                          Colors.black,
-                          Colors.black,
-                          Colors.transparent,
-                        ],
-                      ).createShader(bounds),
-                      blendMode: BlendMode.dstIn,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          for (var i = 0; i < widget.places; i++)
-                            _buildColumn(
-                              place: widget.places - 1 - i,
-                              visible: (widget.places - 1 - i) < shownDigits,
-                              style: digitStyle,
-                              reduceMotion: reduceMotion,
-                            ),
-                        ],
+            child: CallbackShortcuts(
+              bindings: {
+                const SingleActivator(LogicalKeyboardKey.arrowUp):
+                    widget.onIncrement,
+                const SingleActivator(LogicalKeyboardKey.arrowDown):
+                    widget.onDecrement,
+              },
+              child: Focus(
+                child: MouseRegion(
+                  cursor: SystemMouseCursors.resizeUpDown,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onVerticalDragStart: (_) => _dragAccum = 0,
+                    onVerticalDragUpdate: (details) {
+                      /* up is more */
+                      _dragAccum += -details.delta.dy;
+                      while (_dragAccum >= _dragStepPx) {
+                        _dragAccum -= _dragStepPx;
+                        _step(1);
+                      }
+                      while (_dragAccum <= -_dragStepPx) {
+                        _dragAccum += _dragStepPx;
+                        _step(-1);
+                      }
+                    },
+                    onVerticalDragEnd: (_) => _dragAccum = 0,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      child: SizedBox(
+                        height: widget.cellHeight,
+                        child: ShaderMask(
+                          shaderCallback: (bounds) => const LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            stops: [0.0, 0.2, 0.8, 1.0],
+                            colors: [
+                              Colors.transparent,
+                              Colors.black,
+                              Colors.black,
+                              Colors.transparent,
+                            ],
+                          ).createShader(bounds),
+                          blendMode: BlendMode.dstIn,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              for (var i = 0; i < widget.places; i++)
+                                _buildColumn(
+                                  place: widget.places - 1 - i,
+                                  visible: (widget.places - 1 - i) < shownDigits,
+                                  style: digitStyle,
+                                  reduceMotion: reduceMotion,
+                                ),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -456,46 +467,54 @@ class _CounterKeyState extends State<_CounterKey> {
             });
             widget.onTapEnd();
           },
-          child: Focus(
-            onFocusChange: (v) => setState(() => _focused = v),
-            child: GestureDetector(
-              onTapDown: (_) {
-                setState(() => _pressed = true);
-                widget.onTapDown();
-              },
-              onTapUp: (_) {
-                setState(() => _pressed = false);
-                widget.onTapEnd();
-              },
-              onTapCancel: () {
-                setState(() => _pressed = false);
-                widget.onTapEnd();
-              },
-              child: AnimatedScale(
-                scale: scale,
-                duration: widget.reduceMotion
-                    ? Duration.zero
-                    : Duration(milliseconds: _pressed ? 110 : 200),
-                curve: Curves.easeOut,
-                child: AnimatedContainer(
+          child: CallbackShortcuts(
+            bindings: {
+              const SingleActivator(LogicalKeyboardKey.enter):
+                  widget.onActivate,
+              const SingleActivator(LogicalKeyboardKey.space):
+                  widget.onActivate,
+            },
+            child: Focus(
+              onFocusChange: (v) => setState(() => _focused = v),
+              child: GestureDetector(
+                onTapDown: (_) {
+                  setState(() => _pressed = true);
+                  widget.onTapDown();
+                },
+                onTapUp: (_) {
+                  setState(() => _pressed = false);
+                  widget.onTapEnd();
+                },
+                onTapCancel: () {
+                  setState(() => _pressed = false);
+                  widget.onTapEnd();
+                },
+                child: AnimatedScale(
+                  scale: scale,
                   duration: widget.reduceMotion
                       ? Duration.zero
-                      : const Duration(milliseconds: 160),
-                  width: widget.size,
-                  height: widget.size,
-                  decoration: BoxDecoration(
-                    color: _hovered
-                        ? AppColors.text.withValues(alpha: 0.11)
-                        : AppColors.text.withValues(alpha: 0.06),
-                    borderRadius: BorderRadius.circular(widget.radius),
-                    border: _focused
-                        ? Border.all(color: AppColors.accentDark, width: 2)
-                        : null,
-                  ),
-                  child: Icon(
-                    widget.icon,
-                    size: 16,
-                    color: AppColors.text,
+                      : Duration(milliseconds: _pressed ? 110 : 200),
+                  curve: Curves.easeOut,
+                  child: AnimatedContainer(
+                    duration: widget.reduceMotion
+                        ? Duration.zero
+                        : const Duration(milliseconds: 160),
+                    width: widget.size,
+                    height: widget.size,
+                    decoration: BoxDecoration(
+                      color: _hovered
+                          ? AppColors.text.withValues(alpha: 0.11)
+                          : AppColors.text.withValues(alpha: 0.06),
+                      borderRadius: BorderRadius.circular(widget.radius),
+                      border: _focused
+                          ? Border.all(color: AppColors.accentDark, width: 2)
+                          : null,
+                    ),
+                    child: Icon(
+                      widget.icon,
+                      size: 16,
+                      color: AppColors.text,
+                    ),
                   ),
                 ),
               ),

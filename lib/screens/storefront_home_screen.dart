@@ -457,12 +457,17 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 2),
-            child: IconButton(
-              tooltip: 'Open cart',
-              onPressed: _openCart,
-              icon: AnimatedCartBadge(
-                count: _cartCount,
-                child: const Icon(Icons.shopping_bag_outlined),
+            child: Semantics(
+              value: _cartCount > 0
+                  ? '$_cartCount ${_cartCount == 1 ? 'item' : 'items'} in cart'
+                  : 'Cart empty',
+              child: IconButton(
+                tooltip: 'Open cart',
+                onPressed: _openCart,
+                icon: AnimatedCartBadge(
+                  count: _cartCount,
+                  child: const Icon(Icons.shopping_bag_outlined),
+                ),
               ),
             ),
           ),
