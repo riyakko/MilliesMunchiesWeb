@@ -181,20 +181,37 @@ class AuthController extends Notifier<AuthSessionState> {
 
     ref.onDispose(subscription.cancel);
 
+    final isRecoveryRoute = kIsWeb &&
+        (Uri.base.path == '/reset-password' ||
+            Uri.base.fragment.contains('type=recovery') ||
+            Uri.base.queryParameters['type'] == 'recovery');
+
     final currentUser = client.auth.currentUser;
     if (currentUser != null) {
       Future.microtask(() => _loadProfile(currentUser));
-      return AuthSessionState(user: currentUser, isLoading: true);
+      return AuthSessionState(
+        user: currentUser,
+        isLoading: true,
+        isPasswordRecovery: isRecoveryRoute,
+      );
     }
 
-    return const AuthSessionState(isLoading: false);
+    return AuthSessionState(
+      isLoading: false,
+      isPasswordRecovery: isRecoveryRoute,
+    );
   }
 
   Future<void> _loadProfile(User user) async {
     final client = _client;
     if (client == null) return;
 
-    state = AuthSessionState(user: user, isLoading: true);
+    final preserveRecovery = state.isPasswordRecovery;
+    state = AuthSessionState(
+      user: user,
+      isLoading: true,
+      isPasswordRecovery: preserveRecovery,
+    );
     try {
       final data = await client
           .from('profiles')
