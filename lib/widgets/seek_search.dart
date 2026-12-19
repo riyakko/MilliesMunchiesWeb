@@ -284,11 +284,11 @@ class _SeekSearchState extends State<SeekSearch>
                       borderRadius: BorderRadius.circular(widget.shutSize / 2),
                       border: Border.all(
                         color: _open || _hovered
-                            ? AppColors.accent.withValues(alpha: 0.45)
-                            : AppColors.line,
-                        width: _open ? 1.5 : 1.0,
+                            ? AppColors.accentDark
+                            : AppColors.accent.withValues(alpha: 0.4),
+                        width: 1.5,
                       ),
-                      boxShadow: _open ? AppShadows.sm : const [],
+                      boxShadow: AppShadows.sm,
                     ),
                     child: Stack(
                       alignment: Alignment.centerLeft,

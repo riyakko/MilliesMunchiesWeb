@@ -852,32 +852,36 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
                 'A little something lovely, made fresh in our kitchen every day.',
           ),
           const SizedBox(height: AppSpacing.xl),
-          if (width < 768) ...[
-            Center(
-              child: SeekSearch(
-                controller: _searchController,
-                onChanged: _updateSearchQuery,
-                shutSize: 46,
-                openWidth: math.min(width - 48, 280),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.md),
-          ],
           Center(
-            child: LiquidActionMenu(
-              triggerKey: const ValueKey('category-menu-trigger'),
-              activeLabel: _selectedCategory,
-              activeIcon: _categoryIcon(_selectedCategory),
-              items: [
-                for (final category in _categoryOptions)
-                  LiquidActionItem(
-                    id: category,
-                    label: category,
-                    icon: _categoryIcon(category),
-                    selected: _selectedCategory == category,
-                    onSelect: () =>
-                        setState(() => _selectedCategory = category),
+            child: Wrap(
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
+              children: [
+                if (width < 768)
+                  SeekSearch(
+                    controller: _searchController,
+                    onChanged: _updateSearchQuery,
+                    shutSize: 46,
+                    openWidth: math.min(width - 48, 280),
                   ),
+                LiquidActionMenu(
+                  triggerKey: const ValueKey('category-menu-trigger'),
+                  activeLabel: _selectedCategory,
+                  activeIcon: _categoryIcon(_selectedCategory),
+                  items: [
+                    for (final category in _categoryOptions)
+                      LiquidActionItem(
+                        id: category,
+                        label: category,
+                        icon: _categoryIcon(category),
+                        selected: _selectedCategory == category,
+                        onSelect: () =>
+                            setState(() => _selectedCategory = category),
+                      ),
+                  ],
+                ),
               ],
             ),
           ),
