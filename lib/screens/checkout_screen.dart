@@ -181,7 +181,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         items: items,
         customBoxes: customBoxes,
         customerName: _nameController.text.trim(),
-        customerPhone: _phoneController.text.trim(),
+        customerPhone:
+            AuthController.normalizePhoneNumber(_phoneController.text) ??
+                _phoneController.text.trim(),
         customerAddress: _fulfillmentMethod == 'pickup'
             ? _pickupInstructions
             : _addressController.text.trim(),
@@ -470,15 +472,15 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               TextFormField(
                 controller: _phoneController,
                 keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(labelText: 'Phone number'),
+                decoration: const InputDecoration(
+                  labelText: 'Phone number',
+                  hintText: '09XX XXX XXXX',
+                ),
                 validator: (value) {
                   final phone = value?.trim() ?? '';
-                  final digits = phone.replaceAll(RegExp(r'\D'), '');
                   if (phone.isEmpty) return 'Please enter your phone number.';
-                  if (!RegExp(r'^[+0-9][0-9\s()-]{6,39}$').hasMatch(phone) ||
-                      digits.length < 7 ||
-                      digits.length > 15) {
-                    return 'Enter a valid phone number.';
+                  if (!AuthController.isValidMobileNumber(phone)) {
+                    return 'Enter a valid mobile number (e.g. 0917 123 4567).';
                   }
                   return null;
                 },

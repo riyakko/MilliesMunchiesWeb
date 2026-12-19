@@ -47,6 +47,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   String _lastCheckedPhone = '';
   Timer? _resendCooldownTimer;
   int _resendCooldownSeconds = 0;
+  DateTime? _resetCooldownUntil;
 
   @override
   void dispose() {
@@ -119,10 +120,15 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
       context: context,
       builder: (_) => _ForgotPasswordDialog(
         initialEmail: _emailController.text.trim(),
+        cooldownUntil: _resetCooldownUntil,
         onSend: (email) async {
           final controller = ref.read(authControllerProvider.notifier);
           final ok = await controller.sendPasswordResetEmail(email);
-          if (ok) return null;
+          if (ok) {
+            _resetCooldownUntil =
+                DateTime.now().add(const Duration(seconds: 60));
+            return null;
+          }
           final error = ref.read(authControllerProvider).errorMessage ??
               'We couldn’t send the reset link. Please try again.';
           controller.clearError();
@@ -808,10 +814,12 @@ class _ForgotPasswordDialog extends StatefulWidget {
   const _ForgotPasswordDialog({
     required this.initialEmail,
     required this.onSend,
+    this.cooldownUntil,
   });
 
   final String initialEmail;
   final Future<String?> Function(String email) onSend;
+  final DateTime? cooldownUntil;
 
   @override
   State<_ForgotPasswordDialog> createState() => _ForgotPasswordDialogState();
@@ -822,21 +830,46 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
   late final TextEditingController _emailController;
   bool _sending = false;
   String? _errorMessage;
+  Timer? _cooldownTimer;
+  int _cooldownSeconds = 0;
 
   @override
   void initState() {
     super.initState();
     _emailController = TextEditingController(text: widget.initialEmail);
+    _syncCooldown();
+  }
+
+  void _syncCooldown() {
+    final until = widget.cooldownUntil;
+    if (until == null) return;
+    final remaining = until.difference(DateTime.now()).inSeconds;
+    if (remaining <= 0) return;
+    _cooldownSeconds = remaining;
+    _cooldownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      final left = until.difference(DateTime.now()).inSeconds;
+      if (left <= 0) {
+        timer.cancel();
+        setState(() => _cooldownSeconds = 0);
+      } else {
+        setState(() => _cooldownSeconds = left);
+      }
+    });
   }
 
   @override
   void dispose() {
+    _cooldownTimer?.cancel();
     _emailController.dispose();
     super.dispose();
   }
 
   Future<void> _submit() async {
-    if (_sending) return;
+    if (_sending || _cooldownSeconds > 0) return;
     if (!_formKey.currentState!.validate()) return;
 
     final email = _emailController.text.trim();
@@ -935,7 +968,7 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
           child: const Text('Cancel'),
         ),
         FilledButton(
-          onPressed: _sending ? null : _submit,
+          onPressed: (_sending || _cooldownSeconds > 0) ? null : _submit,
           child: _sending
               ? const SizedBox(
                   width: 16,
@@ -945,7 +978,11 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
                     color: Colors.white,
                   ),
                 )
-              : const Text('Send Reset Link'),
+              : Text(
+                  _cooldownSeconds > 0
+                      ? 'Wait ${_cooldownSeconds}s'
+                      : 'Send Reset Link',
+                ),
         ),
       ],
     );

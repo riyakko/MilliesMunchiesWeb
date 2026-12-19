@@ -631,6 +631,9 @@ String friendlyServiceError(Object error) {
     if (message.contains('delivery area')) {
       return 'That delivery area is no longer available. Choose another area or select pickup.';
     }
+    if (message.contains('mobile number') && message.contains('voucher')) {
+      return 'This mobile number has already used this voucher the maximum number of times.';
+    }
     if (message.contains('voucher')) {
       return 'That voucher is not eligible for this order. Review its requirements and try again.';
     }
