@@ -248,6 +248,47 @@ void main() {
     );
   });
 
+  testWidgets(
+      'forgot password dialog keeps rate-limit error inside the modal without closing',
+      (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authControllerProvider
+              .overrideWith(_RateLimitedForgotPasswordAuthController.new),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          home: const AuthScreen(initialSignUp: false),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Email Address'),
+      'baker@example.com',
+    );
+
+    await tester.tap(find.text('Forgot password?'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Send Reset Link'));
+    await tester.pumpAndSettle();
+
+    // Dialog stays open and displays the error inside AlertDialog.
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text(
+          'Too many email requests right now. Please wait a minute and try again.',
+        ),
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('reset password screen validates strength and matching password',
       (tester) async {
     final controller = _ResetPasswordAuthController();
@@ -417,6 +458,21 @@ class _ForgotPasswordAuthController extends AuthController {
     resetEmail = email.trim();
     state = state.copyWith(isLoading: false, clearError: true);
     return true;
+  }
+}
+
+class _RateLimitedForgotPasswordAuthController extends AuthController {
+  @override
+  AuthSessionState build() => const AuthSessionState();
+
+  @override
+  Future<bool> sendPasswordResetEmail(String email) async {
+    state = state.copyWith(
+      isLoading: false,
+      errorMessage:
+          'Too many email requests right now. Please wait a minute and try again.',
+    );
+    return false;
   }
 }
 

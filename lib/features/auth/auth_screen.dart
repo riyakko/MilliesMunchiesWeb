@@ -119,15 +119,19 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
       context: context,
       builder: (_) => _ForgotPasswordDialog(
         initialEmail: _emailController.text.trim(),
+        onSend: (email) async {
+          final controller = ref.read(authControllerProvider.notifier);
+          final ok = await controller.sendPasswordResetEmail(email);
+          if (ok) return null;
+          final error = ref.read(authControllerProvider).errorMessage ??
+              'We couldn’t send the reset link. Please try again.';
+          controller.clearError();
+          return error;
+        },
       ),
     );
 
     if (!mounted || submittedEmail == null || submittedEmail.isEmpty) return;
-
-    final ok = await ref
-        .read(authControllerProvider.notifier)
-        .sendPasswordResetEmail(submittedEmail);
-    if (!mounted || !ok) return;
 
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -801,9 +805,13 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
 }
 
 class _ForgotPasswordDialog extends StatefulWidget {
-  const _ForgotPasswordDialog({required this.initialEmail});
+  const _ForgotPasswordDialog({
+    required this.initialEmail,
+    required this.onSend,
+  });
 
   final String initialEmail;
+  final Future<String?> Function(String email) onSend;
 
   @override
   State<_ForgotPasswordDialog> createState() => _ForgotPasswordDialogState();
@@ -812,6 +820,8 @@ class _ForgotPasswordDialog extends StatefulWidget {
 class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _emailController;
+  bool _sending = false;
+  String? _errorMessage;
 
   @override
   void initState() {
@@ -825,8 +835,34 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
     super.dispose();
   }
 
+  Future<void> _submit() async {
+    if (_sending) return;
+    if (!_formKey.currentState!.validate()) return;
+
+    final email = _emailController.text.trim();
+    setState(() {
+      _sending = true;
+      _errorMessage = null;
+    });
+
+    final error = await widget.onSend(email);
+    if (!mounted) return;
+
+    if (error != null) {
+      setState(() {
+        _sending = false;
+        _errorMessage = error;
+      });
+      return;
+    }
+
+    Navigator.of(context).pop(email);
+  }
+
   @override
   Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
     return AlertDialog(
       title: const Text('Reset Password'),
       content: Form(
@@ -841,8 +877,10 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
             const SizedBox(height: AppSpacing.md),
             TextFormField(
               controller: _emailController,
+              enabled: !_sending,
               keyboardType: TextInputType.emailAddress,
               autofocus: true,
+              onFieldSubmitted: (_) => _submit(),
               decoration: const InputDecoration(
                 labelText: 'Email Address',
                 hintText: 'you@example.com',
@@ -856,20 +894,58 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
                 return null;
               },
             ),
+            if (_errorMessage != null) ...[
+              const SizedBox(height: AppSpacing.md),
+              Container(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                decoration: BoxDecoration(
+                  color: AppColors.danger.withValues(alpha: 0.1),
+                  borderRadius: AppRadius.inputAll,
+                  border: Border.all(
+                    color: AppColors.danger.withValues(alpha: 0.35),
+                  ),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(
+                      Icons.error_outline,
+                      size: 18,
+                      color: AppColors.danger,
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Text(
+                        _errorMessage!,
+                        style: textTheme.bodySmall?.copyWith(
+                          color: AppColors.danger,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ],
         ),
       ),
       actions: [
         TextButton(
-          onPressed: () => Navigator.of(context).pop(),
+          onPressed: _sending ? null : () => Navigator.of(context).pop(),
           child: const Text('Cancel'),
         ),
         FilledButton(
-          onPressed: () {
-            if (!_formKey.currentState!.validate()) return;
-            Navigator.of(context).pop(_emailController.text.trim());
-          },
-          child: const Text('Send Reset Link'),
+          onPressed: _sending ? null : _submit,
+          child: _sending
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
+                )
+              : const Text('Send Reset Link'),
         ),
       ],
     );
