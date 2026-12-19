@@ -14,13 +14,15 @@ import '../models/product_review.dart';
 import '../services/bakery_service.dart';
 import '../theme/theme.dart';
 import '../widgets/gradient_button.dart';
+import '../widgets/add_to_cart_button.dart';
 import '../widgets/animated_cart_badge.dart';
 import '../widgets/checkout_voucher_selector.dart';
 import '../widgets/liquid_action_menu.dart';
-import '../widgets/rolling_counter.dart';
 import '../widgets/seek_search.dart';
 import '../widgets/skeleton_loader_reveal.dart';
+import '../widgets/star_rating.dart';
 import '../widgets/status_pill.dart';
+import '../widgets/success_check_dialog.dart';
 
 class StorefrontHomeScreen extends ConsumerStatefulWidget {
   const StorefrontHomeScreen({super.key});
@@ -403,9 +405,10 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
     );
     if (placedOrder == true && mounted) {
       final signedIn = ref.read(authControllerProvider).isAuthenticated;
-      _showMessage(signedIn
-          ? 'Your order is in! You can follow its progress in My Orders.'
-          : 'Your guest order is in. Contact the bakery for status updates.');
+      await showOrderSuccessDialog(context, isAuthenticated: signedIn);
+      if (signedIn && mounted) {
+        context.go('/orders');
+      }
     }
   }
 
@@ -1625,30 +1628,14 @@ class _ProductCardState extends ConsumerState<_ProductCard> {
                               ),
                               Row(
                                 children: [
-                                  for (var rating = 1; rating <= 5; rating++)
-                                    IconButton(
-                                      tooltip:
-                                          '$rating star${rating == 1 ? '' : 's'}',
-                                      visualDensity: VisualDensity.compact,
-                                      constraints:
-                                          const BoxConstraints.tightFor(
-                                        width: 30,
-                                        height: 30,
-                                      ),
-                                      padding: EdgeInsets.zero,
-                                      onPressed: _submittingReview
-                                          ? null
-                                          : () => setState(
-                                                () => _reviewRating = rating,
-                                              ),
-                                      icon: Icon(
-                                        rating <= _reviewRating
-                                            ? Icons.star_rounded
-                                            : Icons.star_outline_rounded,
-                                        size: 20,
-                                        color: AppColors.gold,
-                                      ),
+                                  StarRating(
+                                    value: _reviewRating,
+                                    size: 20,
+                                    disabled: _submittingReview,
+                                    onValueChange: (rating) => setState(
+                                      () => _reviewRating = rating,
                                     ),
+                                  ),
                                   const Spacer(),
                                   TextButton(
                                     onPressed: _submittingReview
@@ -1686,6 +1673,7 @@ class _ProductCardState extends ConsumerState<_ProductCard> {
                         ),
                       ),
                     ),
+                  if (!_expanded) const Spacer(),
                   const SizedBox(height: AppSpacing.xs),
                   Row(
                     children: [
@@ -1696,18 +1684,11 @@ class _ProductCardState extends ConsumerState<_ProductCard> {
                           style: AppText.price.copyWith(fontSize: 16),
                         ),
                       ),
-                      if (widget.quantity == 0)
-                        GradientButton(
-                          small: true,
-                          onPressed: widget.onAdd,
-                          child: const Text('+ Add'),
-                        )
-                      else
-                        _QuantityStepper(
-                          quantity: widget.quantity,
-                          onAdd: widget.onAdd,
-                          onRemove: widget.onRemove,
-                        ),
+                      AddToCartButton(
+                        quantity: widget.quantity,
+                        onAdd: widget.onAdd,
+                        onRemove: widget.onRemove,
+                      ),
                     ],
                   ),
                 ],
@@ -1741,10 +1722,10 @@ class _QuantityStepper extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return RollingCounter(
-      value: quantity,
-      onIncrement: onAdd,
-      onDecrement: onRemove,
+    return AddToCartButton(
+      quantity: quantity,
+      onAdd: onAdd,
+      onRemove: onRemove,
     );
   }
 }

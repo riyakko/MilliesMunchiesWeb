@@ -10,6 +10,7 @@ import '../models/delivery_zone.dart';
 import '../services/bakery_service.dart';
 import '../theme/theme.dart';
 import '../widgets/checkout_voucher_selector.dart';
+import '../widgets/success_check_dialog.dart';
 
 class CheckoutScreen extends ConsumerStatefulWidget {
   const CheckoutScreen({super.key});
@@ -198,16 +199,13 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       );
       ref.read(cartControllerProvider.notifier).clear();
       if (mounted) {
-        context.go(auth.isAuthenticated ? '/orders' : '/');
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              auth.isAuthenticated
-                  ? 'Your order has been placed.'
-                  : 'Your guest order has been placed.',
-            ),
-          ),
+        await showOrderSuccessDialog(
+          context,
+          isAuthenticated: auth.isAuthenticated,
         );
+        if (mounted) {
+          context.go(auth.isAuthenticated ? '/orders' : '/');
+        }
       }
     } catch (error) {
       if (mounted) {
