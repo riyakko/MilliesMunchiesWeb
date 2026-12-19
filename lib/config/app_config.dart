@@ -13,6 +13,9 @@ abstract final class AppConfig {
     'SUPABASE_ANON_KEY',
     defaultValue: 'sb_publishable_7LgrfVxFtVrlAvEY2sba4Q_MOczq7U9',
   );
+  static const appRedirectOrigin = String.fromEnvironment(
+    'APP_REDIRECT_ORIGIN',
+  );
 
   // Storage buckets (created by the SQL migration)
   static const productImagesBucket = 'product-images';

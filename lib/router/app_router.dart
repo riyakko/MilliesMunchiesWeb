@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../features/auth/auth_controller.dart';
 import '../features/auth/auth_screen.dart';
+import '../features/auth/reset_password_screen.dart';
 import '../screens/checkout_screen.dart';
 import '../screens/customer_orders_screen.dart';
 import '../screens/customer_settings_screen.dart';
@@ -23,7 +24,14 @@ final routerProvider = Provider<GoRouter>((ref) {
       if (auth.isLoading) return null;
 
       final location = state.matchedLocation;
+      if (auth.isPasswordRecovery && location != '/reset-password') {
+        return '/reset-password';
+      }
+
       final isAuthRoute = location == '/login' || location == '/signup';
+      if (location == '/reset-password') {
+        return null;
+      }
       final isStaffRoute = location.startsWith('/staff');
       final isAdminRoute = location.startsWith('/admin');
       final isOperationsRoute = isStaffRoute || isAdminRoute;
@@ -78,6 +86,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           initialSignUp: true,
           redirectTo: state.uri.queryParameters['redirect'],
         ),
+      ),
+      GoRoute(
+        path: '/reset-password',
+        builder: (context, state) => const ResetPasswordScreen(),
       ),
       GoRoute(
         path: '/orders',

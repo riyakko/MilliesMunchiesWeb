@@ -45,11 +45,14 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   bool _checkingPhone = false;
   bool? _phoneAvailable;
   String _lastCheckedPhone = '';
+  Timer? _resendCooldownTimer;
+  int _resendCooldownSeconds = 0;
 
   @override
   void dispose() {
     _usernameDebounce?.cancel();
     _phoneDebounce?.cancel();
+    _resendCooldownTimer?.cancel();
     _usernameController.dispose();
     _phoneController.dispose();
     _addressController.dispose();
@@ -57,6 +60,84 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     _passwordController.dispose();
     _passwordFocusNode.dispose();
     super.dispose();
+  }
+
+  void _startResendCooldown() {
+    _resendCooldownTimer?.cancel();
+    setState(() => _resendCooldownSeconds = 60);
+    _resendCooldownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_resendCooldownSeconds <= 1) {
+        timer.cancel();
+        setState(() => _resendCooldownSeconds = 0);
+      } else {
+        setState(() => _resendCooldownSeconds--);
+      }
+    });
+  }
+
+  Future<void> _resendConfirmation() async {
+    if (_resendCooldownSeconds > 0 ||
+        ref.read(authControllerProvider).isLoading) {
+      return;
+    }
+    final email = _emailController.text.trim();
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Enter a valid email address to resend confirmation.'),
+          ),
+        );
+      return;
+    }
+
+    final ok = await ref
+        .read(authControllerProvider.notifier)
+        .resendConfirmationEmail(email);
+    if (!mounted) return;
+    if (ok) {
+      _startResendCooldown();
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              'Confirmation email sent to $email. Please check your inbox.',
+            ),
+          ),
+        );
+    }
+  }
+
+  Future<void> _showForgotPasswordDialog() async {
+    final submittedEmail = await showDialog<String>(
+      context: context,
+      builder: (_) => _ForgotPasswordDialog(
+        initialEmail: _emailController.text.trim(),
+      ),
+    );
+
+    if (!mounted || submittedEmail == null || submittedEmail.isEmpty) return;
+
+    final ok = await ref
+        .read(authControllerProvider.notifier)
+        .sendPasswordResetEmail(submittedEmail);
+    if (!mounted || !ok) return;
+
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            'If an account exists for $submittedEmail, a password reset link has been sent.',
+          ),
+        ),
+      );
   }
 
   void _onPhoneChanged(String value) {
@@ -580,10 +661,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                       validator: (value) {
                         final password = value ?? '';
                         if (_isSignUp &&
-                            (password.length < 10 ||
-                                !RegExp(r'[a-z]').hasMatch(password) ||
-                                !RegExp(r'[A-Z]').hasMatch(password) ||
-                                !RegExp(r'[0-9]').hasMatch(password))) {
+                            !AuthController.isStrongPassword(password)) {
                           return 'Use 10+ characters with uppercase, lowercase, and a number.';
                         }
                         if (!_isSignUp && password.isEmpty) {
@@ -592,6 +670,17 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                         return null;
                       },
                     ),
+                    if (!_isSignUp) ...[
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton(
+                          onPressed: authState.isLoading
+                              ? null
+                              : _showForgotPasswordDialog,
+                          child: const Text('Forgot password?'),
+                        ),
+                      ),
+                    ],
                     if (authState.errorMessage != null) ...[
                       const SizedBox(height: AppSpacing.md),
                       Container(
@@ -625,6 +714,27 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                                 ),
                               ],
                             ),
+                            if (!_isSignUp && authState.emailNotConfirmed) ...[
+                              const SizedBox(height: AppSpacing.sm),
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: OutlinedButton.icon(
+                                  onPressed: authState.isLoading ||
+                                          _resendCooldownSeconds > 0
+                                      ? null
+                                      : _resendConfirmation,
+                                  icon: const Icon(
+                                    Icons.mark_email_read_outlined,
+                                    size: 16,
+                                  ),
+                                  label: Text(
+                                    _resendCooldownSeconds > 0
+                                        ? 'Resend in ${_resendCooldownSeconds}s'
+                                        : 'Resend confirmation email',
+                                  ),
+                                ),
+                              ),
+                            ],
                             if (_isSignUp &&
                                 (_existingAccountEmail != null ||
                                     _phoneAlreadyRegistered)) ...[
@@ -686,6 +796,82 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _ForgotPasswordDialog extends StatefulWidget {
+  const _ForgotPasswordDialog({required this.initialEmail});
+
+  final String initialEmail;
+
+  @override
+  State<_ForgotPasswordDialog> createState() => _ForgotPasswordDialogState();
+}
+
+class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _emailController;
+
+  @override
+  void initState() {
+    super.initState();
+    _emailController = TextEditingController(text: widget.initialEmail);
+  }
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Reset Password'),
+      content: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'Enter the email address for your account and we will send you a password reset link.',
+            ),
+            const SizedBox(height: AppSpacing.md),
+            TextFormField(
+              controller: _emailController,
+              keyboardType: TextInputType.emailAddress,
+              autofocus: true,
+              decoration: const InputDecoration(
+                labelText: 'Email Address',
+                hintText: 'you@example.com',
+                prefixIcon: Icon(Icons.email_outlined),
+              ),
+              validator: (value) {
+                final email = value?.trim() ?? '';
+                if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
+                  return 'Please enter a valid email address.';
+                }
+                return null;
+              },
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () {
+            if (!_formKey.currentState!.validate()) return;
+            Navigator.of(context).pop(_emailController.text.trim());
+          },
+          child: const Text('Send Reset Link'),
+        ),
+      ],
     );
   }
 }

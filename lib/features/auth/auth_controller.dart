@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -95,6 +96,8 @@ class AuthSessionState {
     this.isLoading = false,
     this.errorMessage,
     this.usernameSuggestions = const [],
+    this.emailNotConfirmed = false,
+    this.isPasswordRecovery = false,
   });
 
   final User? user;
@@ -102,6 +105,8 @@ class AuthSessionState {
   final bool isLoading;
   final String? errorMessage;
   final List<String> usernameSuggestions;
+  final bool emailNotConfirmed;
+  final bool isPasswordRecovery;
 
   bool get isAuthenticated => user != null;
   UserRole get role => profile?.role ?? UserRole.customer;
@@ -115,6 +120,8 @@ class AuthSessionState {
     bool clearError = false,
     List<String>? usernameSuggestions,
     bool clearUsernameSuggestions = false,
+    bool? emailNotConfirmed,
+    bool? isPasswordRecovery,
   }) {
     return AuthSessionState(
       user: user ?? this.user,
@@ -124,6 +131,8 @@ class AuthSessionState {
       usernameSuggestions: clearUsernameSuggestions
           ? const []
           : (usernameSuggestions ?? this.usernameSuggestions),
+      emailNotConfirmed: emailNotConfirmed ?? this.emailNotConfirmed,
+      isPasswordRecovery: isPasswordRecovery ?? this.isPasswordRecovery,
     );
   }
 }
@@ -154,6 +163,15 @@ class AuthController extends Notifier<AuthSessionState> {
 
     final subscription = client.auth.onAuthStateChange.listen((data) {
       final session = data.session;
+      if (data.event == AuthChangeEvent.passwordRecovery) {
+        state = state.copyWith(
+          user: session?.user,
+          isLoading: false,
+          isPasswordRecovery: true,
+          clearError: true,
+        );
+        return;
+      }
       if (session?.user == null) {
         state = const AuthSessionState(isLoading: false);
       } else {
@@ -395,9 +413,47 @@ class AuthController extends Notifier<AuthSessionState> {
     return const UsernameAvailability(available: true);
   }
 
+  static String? resolveRedirectUrl(String path) {
+    final normalizedPath = path.startsWith('/') ? path : '/$path';
+    final configured = AppConfig.appRedirectOrigin.trim();
+    if (configured.isNotEmpty) {
+      final base = configured.endsWith('/')
+          ? configured.substring(0, configured.length - 1)
+          : configured;
+      return '$base$normalizedPath';
+    }
+    if (kIsWeb) {
+      final origin = Uri.base.origin;
+      if (origin.isNotEmpty && origin != 'null') {
+        return '$origin$normalizedPath';
+      }
+    }
+    return null;
+  }
+
+  static bool isStrongPassword(String password) {
+    return password.length >= 10 &&
+        RegExp(r'[a-z]').hasMatch(password) &&
+        RegExp(r'[A-Z]').hasMatch(password) &&
+        RegExp(r'[0-9]').hasMatch(password);
+  }
+
+  bool _isEmailNotConfirmedError(Object error) {
+    final message = error is AuthException
+        ? error.message.toLowerCase()
+        : error.toString().toLowerCase();
+    return message.contains('email not confirmed');
+  }
+
   void clearError() {
-    if (state.errorMessage != null || state.usernameSuggestions.isNotEmpty) {
-      state = state.copyWith(clearError: true, clearUsernameSuggestions: true);
+    if (state.errorMessage != null ||
+        state.usernameSuggestions.isNotEmpty ||
+        state.emailNotConfirmed) {
+      state = state.copyWith(
+        clearError: true,
+        clearUsernameSuggestions: true,
+        emailNotConfirmed: false,
+      );
     }
   }
 
@@ -428,6 +484,91 @@ class AuthController extends Notifier<AuthSessionState> {
       return false;
     } catch (e) {
       state = AuthSessionState(
+        isLoading: false,
+        errorMessage: _friendlyAuthError(e),
+        emailNotConfirmed: _isEmailNotConfirmedError(e),
+      );
+      return false;
+    }
+  }
+
+  Future<bool> resendConfirmationEmail(String email) async {
+    final client = _client;
+    if (client == null) {
+      state = state.copyWith(errorMessage: 'Missing Supabase configuration.');
+      return false;
+    }
+
+    final trimmedEmail = email.trim();
+    state = state.copyWith(isLoading: true, clearError: true);
+    try {
+      await client.auth.resend(
+        type: OtpType.signup,
+        email: trimmedEmail,
+        emailRedirectTo: resolveRedirectUrl('/login'),
+      );
+      state = state.copyWith(isLoading: false, clearError: true);
+      return true;
+    } catch (e) {
+      state = state.copyWith(
+        isLoading: false,
+        errorMessage: _friendlyAuthError(e),
+      );
+      return false;
+    }
+  }
+
+  Future<bool> sendPasswordResetEmail(String email) async {
+    final client = _client;
+    if (client == null) {
+      state = state.copyWith(errorMessage: 'Missing Supabase configuration.');
+      return false;
+    }
+
+    final trimmedEmail = email.trim();
+    state = state.copyWith(isLoading: true, clearError: true);
+    try {
+      await client.auth.resetPasswordForEmail(
+        trimmedEmail,
+        redirectTo: resolveRedirectUrl('/reset-password'),
+      );
+      state = state.copyWith(isLoading: false, clearError: true);
+      return true;
+    } catch (e) {
+      state = state.copyWith(
+        isLoading: false,
+        errorMessage: _friendlyAuthError(e),
+      );
+      return false;
+    }
+  }
+
+  Future<bool> updatePassword(String newPassword) async {
+    final client = _client;
+    if (client == null) {
+      state = state.copyWith(errorMessage: 'Missing Supabase configuration.');
+      return false;
+    }
+
+    state = state.copyWith(isLoading: true, clearError: true);
+    try {
+      final response = await client.auth.updateUser(
+        UserAttributes(password: newPassword),
+      );
+      final user = response.user ?? client.auth.currentUser;
+      if (user != null) {
+        state = state.copyWith(isPasswordRecovery: false);
+        await _loadProfile(user);
+      } else {
+        state = state.copyWith(
+          isLoading: false,
+          isPasswordRecovery: false,
+          clearError: true,
+        );
+      }
+      return true;
+    } catch (e) {
+      state = state.copyWith(
         isLoading: false,
         errorMessage: _friendlyAuthError(e),
       );
@@ -513,6 +654,7 @@ class AuthController extends Notifier<AuthSessionState> {
       final response = await client.auth.signUp(
         email: trimmedEmail,
         password: password,
+        emailRedirectTo: resolveRedirectUrl('/login'),
         data: {
           'username': trimmedUsername,
           if (normalizedPhone != null) 'phone': normalizedPhone,
