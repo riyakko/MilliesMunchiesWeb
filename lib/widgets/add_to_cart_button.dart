@@ -65,8 +65,7 @@ class _AddToCartButtonState extends State<AddToCartButton> {
             curve: Curves.easeOutBack,
             height: 36,
             decoration: BoxDecoration(
-              gradient: isStepper ? null : AppGradients.primary,
-              color: isStepper ? AppColors.accentDark : null,
+              color: isStepper ? AppColors.accentDark : AppColors.accent,
               borderRadius: AppRadius.pill,
               boxShadow: widget.disabled
                   ? const []

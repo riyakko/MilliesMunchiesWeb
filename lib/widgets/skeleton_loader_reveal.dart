@@ -63,10 +63,12 @@ class MenuSkeletonGrid extends StatefulWidget {
     super.key,
     required this.columns,
     this.itemCount = 8,
+    this.cardExtent = 395,
   });
 
   final int columns;
   final int itemCount;
+  final double cardExtent;
 
   @override
   State<MenuSkeletonGrid> createState() => _MenuSkeletonGridState();
@@ -115,7 +117,7 @@ class _MenuSkeletonGridState extends State<MenuSkeletonGrid>
             crossAxisCount: widget.columns,
             crossAxisSpacing: AppSpacing.lg,
             mainAxisSpacing: AppSpacing.lg,
-            mainAxisExtent: 470,
+            mainAxisExtent: widget.cardExtent,
           ),
           itemBuilder: (context, index) => RepaintBoundary(
             child: _ProductSkeletonCard(

@@ -39,6 +39,7 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
   final _boxKey = GlobalKey();
   final _storyKey = GlobalKey();
   final Map<String, int> _cart = {};
+  final ValueNotifier<int> _cartVersion = ValueNotifier<int>(0);
   final Map<String, _StoreProduct> _customBoxProducts = {};
   final Map<String, List<String>> _customBoxFlavors = {};
 
@@ -186,6 +187,7 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
 
   @override
   void dispose() {
+    _cartVersion.dispose();
     _scrollController.dispose();
     _searchController.dispose();
     super.dispose();
@@ -213,14 +215,13 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
   }
 
   void _changeQuantity(String productId, int change) {
-    setState(() {
-      final nextQuantity = (_cart[productId] ?? 0) + change;
-      if (nextQuantity <= 0) {
-        _cart.remove(productId);
-      } else {
-        _cart[productId] = nextQuantity;
-      }
-    });
+    final nextQuantity = (_cart[productId] ?? 0) + change;
+    if (nextQuantity <= 0) {
+      _cart.remove(productId);
+    } else {
+      _cart[productId] = nextQuantity;
+    }
+    _cartVersion.value++;
   }
 
   void _showMessage(String message) {
@@ -344,7 +345,8 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
                   image: 'assets/images/product_placeholder.jpg',
                 );
                 _customBoxFlavors[id] = flavors.toList();
-                setState(() => _cart[id] = (_cart[id] ?? 0) + 1);
+                _cart[id] = (_cart[id] ?? 0) + 1;
+                _cartVersion.value++;
                 Navigator.pop(dialogContext);
                 _showMessage('Your custom box has been added to the cart.');
               },
@@ -395,11 +397,10 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
         customBoxes: customBoxes,
         subtotal: _subtotal,
         onPlaced: () {
-          setState(() {
-            _cart.clear();
-            _customBoxProducts.clear();
-            _customBoxFlavors.clear();
-          });
+          _cart.clear();
+          _customBoxProducts.clear();
+          _customBoxFlavors.clear();
+          _cartVersion.value++;
         },
       ),
     );
@@ -421,6 +422,20 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
 
     return Scaffold(
       drawer: showWideNavigation ? null : _buildNavigationDrawer(auth),
+      floatingActionButton: width < 768
+          ? SeekSearch(
+              controller: _searchController,
+              onChanged: (value) {
+                _updateSearchQuery(value);
+                if (value.trim().isNotEmpty && _activeSection != 'Menu') {
+                  _scrollTo(_menuKey, section: 'Menu');
+                }
+              },
+              shutSize: 52,
+              openWidth: math.min(width - 32, 300),
+              alignment: Alignment.centerRight,
+            )
+          : null,
       appBar: AppBar(
         titleSpacing: showWideNavigation ? 20 : 0,
         title: Row(
@@ -467,16 +482,19 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
             ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 2),
-            child: Semantics(
-              value: _cartCount > 0
-                  ? '$_cartCount ${_cartCount == 1 ? 'item' : 'items'} in cart'
-                  : 'Cart empty',
-              child: IconButton(
-                tooltip: 'Open cart',
-                onPressed: _openCart,
-                icon: AnimatedCartBadge(
-                  count: _cartCount,
-                  child: const Icon(Icons.shopping_bag_outlined),
+            child: ValueListenableBuilder<int>(
+              valueListenable: _cartVersion,
+              builder: (context, _, __) => Semantics(
+                value: _cartCount > 0
+                    ? '$_cartCount ${_cartCount == 1 ? 'item' : 'items'} in cart'
+                    : 'Cart empty',
+                child: IconButton(
+                  tooltip: 'Open cart',
+                  onPressed: _openCart,
+                  icon: AnimatedCartBadge(
+                    count: _cartCount,
+                    child: const Icon(Icons.shopping_bag_outlined),
+                  ),
                 ),
               ),
             ),
@@ -876,35 +894,20 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
           ),
           const SizedBox(height: AppSpacing.xl),
           Center(
-            child: Wrap(
-              alignment: WrapAlignment.center,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: AppSpacing.sm,
-              runSpacing: AppSpacing.sm,
-              children: [
-                if (width < 768)
-                  SeekSearch(
-                    controller: _searchController,
-                    onChanged: _updateSearchQuery,
-                    shutSize: 46,
-                    openWidth: math.min(width - 48, 280),
+            child: LiquidActionMenu(
+              triggerKey: const ValueKey('category-menu-trigger'),
+              activeLabel: _selectedCategory,
+              activeIcon: _categoryIcon(_selectedCategory),
+              items: [
+                for (final category in _categoryOptions)
+                  LiquidActionItem(
+                    id: category,
+                    label: category,
+                    icon: _categoryIcon(category),
+                    selected: _selectedCategory == category,
+                    onSelect: () =>
+                        setState(() => _selectedCategory = category),
                   ),
-                LiquidActionMenu(
-                  triggerKey: const ValueKey('category-menu-trigger'),
-                  activeLabel: _selectedCategory,
-                  activeIcon: _categoryIcon(_selectedCategory),
-                  items: [
-                    for (final category in _categoryOptions)
-                      LiquidActionItem(
-                        id: category,
-                        label: category,
-                        icon: _categoryIcon(category),
-                        selected: _selectedCategory == category,
-                        onSelect: () =>
-                            setState(() => _selectedCategory = category),
-                      ),
-                  ],
-                ),
               ],
             ),
           ),
@@ -914,6 +917,7 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
             skeleton: MenuSkeletonGrid(
               columns: columns,
               itemCount: columns * 2,
+              cardExtent: width < 600 ? 325 : 395,
             ),
             child: _menuError != null
                 ? Padding(
@@ -949,18 +953,23 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
                         itemCount: _visibleProducts.length,
                         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                           crossAxisCount: columns,
-                          crossAxisSpacing: AppSpacing.lg,
-                          mainAxisSpacing: AppSpacing.lg,
-                          mainAxisExtent: 470,
+                          crossAxisSpacing:
+                              width < 600 ? AppSpacing.sm : AppSpacing.lg,
+                          mainAxisSpacing:
+                              width < 600 ? AppSpacing.sm : AppSpacing.lg,
+                          mainAxisExtent: width < 600 ? 325 : 395,
                         ),
                         itemBuilder: (context, index) {
                           final product = _visibleProducts[index];
                           return RepaintBoundary(
-                            child: _ProductCard(
-                              product: product,
-                              quantity: _cart[product.id] ?? 0,
-                              onAdd: () => _changeQuantity(product.id, 1),
-                              onRemove: () => _changeQuantity(product.id, -1),
+                            child: ValueListenableBuilder<int>(
+                              valueListenable: _cartVersion,
+                              builder: (context, _, __) => _ProductCard(
+                                product: product,
+                                quantity: _cart[product.id] ?? 0,
+                                onAdd: () => _changeQuantity(product.id, 1),
+                                onRemove: () => _changeQuantity(product.id, -1),
+                              ),
                             ),
                           );
                         },
