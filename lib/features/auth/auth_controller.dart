@@ -64,18 +64,44 @@ class UserProfile {
   }
 }
 
+class UsernameAvailability {
+  const UsernameAvailability({
+    required this.available,
+    this.suggestions = const [],
+    this.verifiedByServer = false,
+  });
+
+  final bool available;
+  final List<String> suggestions;
+  final bool verifiedByServer;
+}
+
+class PhoneAvailability {
+  const PhoneAvailability({
+    required this.available,
+    this.normalized,
+    this.verifiedByServer = false,
+  });
+
+  final bool available;
+  final String? normalized;
+  final bool verifiedByServer;
+}
+
 class AuthSessionState {
   const AuthSessionState({
     this.user,
     this.profile,
     this.isLoading = false,
     this.errorMessage,
+    this.usernameSuggestions = const [],
   });
 
   final User? user;
   final UserProfile? profile;
   final bool isLoading;
   final String? errorMessage;
+  final List<String> usernameSuggestions;
 
   bool get isAuthenticated => user != null;
   UserRole get role => profile?.role ?? UserRole.customer;
@@ -87,19 +113,28 @@ class AuthSessionState {
     bool? isLoading,
     String? errorMessage,
     bool clearError = false,
+    List<String>? usernameSuggestions,
+    bool clearUsernameSuggestions = false,
   }) {
     return AuthSessionState(
       user: user ?? this.user,
       profile: profile ?? this.profile,
       isLoading: isLoading ?? this.isLoading,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
+      usernameSuggestions: clearUsernameSuggestions
+          ? const []
+          : (usernameSuggestions ?? this.usernameSuggestions),
     );
   }
 }
 
 final supabaseClientProvider = Provider<SupabaseClient?>((ref) {
   if (AppConfig.supabaseAnonKey.isEmpty) return null;
-  return Supabase.instance.client;
+  try {
+    return Supabase.instance.client;
+  } catch (_) {
+    return null;
+  }
 });
 
 final authControllerProvider =
@@ -198,12 +233,172 @@ class AuthController extends Notifier<AuthSessionState> {
     if (message.contains('password') && message.contains('weak')) {
       return 'Choose a stronger password with at least 10 characters, including an uppercase letter, a lowercase letter, and a number.';
     }
+    if (message.contains('rate limit') ||
+        message.contains('too many requests') ||
+        message.contains('429') ||
+        message.contains('only request this after')) {
+      return 'Too many email requests right now. Please wait a minute and try again.';
+    }
     if (message.contains('socketexception') ||
         message.contains('network') ||
         message.contains('connection')) {
       return 'We couldn’t connect to the bakery. Check your internet connection and try again.';
     }
     return 'We couldn’t complete that request. Please check your details and try again.';
+  }
+
+  bool _isEmailAlreadyRegisteredError(Object error) {
+    final message = error is AuthException
+        ? error.message.toLowerCase()
+        : error.toString().toLowerCase();
+    return message.contains('already registered') ||
+        message.contains('user already exists');
+  }
+
+  bool _isUsernameTakenError(Object error) {
+    final message = error is AuthException
+        ? error.message.toLowerCase()
+        : error is PostgrestException
+            ? '${error.message} ${error.details ?? ''}'.toLowerCase()
+            : error.toString().toLowerCase();
+    if (message.contains('profiles_phone_key')) return false;
+    return message.contains('profiles_username_key') ||
+        message.contains('duplicate key') ||
+        message.contains('database error saving new user');
+  }
+
+  bool _isPhoneTakenError(Object error) {
+    final message = error is AuthException
+        ? error.message.toLowerCase()
+        : error is PostgrestException
+            ? '${error.message} ${error.details ?? ''}'.toLowerCase()
+            : error.toString().toLowerCase();
+    return message.contains('profiles_phone_key');
+  }
+
+  /// Mirrors `public.normalize_phone_number` in Postgres so PH mobile numbers
+  /// like `0917 123 4567`, `0917-123-4567`, `639171234567`, and `+639171234567`
+  /// all canonicalize to `+639171234567`.
+  static String? normalizePhoneNumber(String? rawPhone) {
+    final digits = (rawPhone ?? '').replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.isEmpty) return null;
+    if (RegExp(r'^09[0-9]{9}$').hasMatch(digits)) {
+      return '+63${digits.substring(1)}';
+    }
+    if (RegExp(r'^639[0-9]{9}$').hasMatch(digits)) {
+      return '+$digits';
+    }
+    if (RegExp(r'^9[0-9]{9}$').hasMatch(digits)) {
+      return '+63$digits';
+    }
+    return '+$digits';
+  }
+
+  static bool isValidMobileNumber(String? rawPhone) {
+    final normalized = normalizePhoneNumber(rawPhone);
+    if (normalized == null) return false;
+    // Standard PH mobile (+639XXXXXXXXX) or valid E.164 mobile (10-15 digits).
+    return RegExp(r'^\+639[0-9]{9}$').hasMatch(normalized) ||
+        RegExp(r'^\+[1-9][0-9]{9,14}$').hasMatch(normalized);
+  }
+
+  Future<PhoneAvailability> checkPhoneAvailability(String rawPhone) async {
+    final normalized = normalizePhoneNumber(rawPhone);
+    if (normalized == null || !isValidMobileNumber(rawPhone)) {
+      return PhoneAvailability(available: false, normalized: normalized);
+    }
+
+    final client = _client;
+    if (client == null) {
+      return PhoneAvailability(available: true, normalized: normalized);
+    }
+
+    try {
+      final result = await client.rpc<dynamic>(
+        'check_phone_availability',
+        params: {'p_phone': normalized},
+      );
+      if (result is Map) {
+        return PhoneAvailability(
+          available: result['available'] as bool? ?? true,
+          normalized: (result['normalized'] as String?) ?? normalized,
+          verifiedByServer: true,
+        );
+      }
+    } catch (_) {
+      // Fall back gracefully if the migration has not been pushed yet.
+    }
+
+    return PhoneAvailability(available: true, normalized: normalized);
+  }
+
+  static List<String> generateUsernameSuggestions(
+    String rawUsername, {
+    int count = 4,
+  }) {
+    final trimmed = rawUsername.trim();
+    if (trimmed.isEmpty) return const [];
+    final base = trimmed.length > 70 ? trimmed.substring(0, 70) : trimmed;
+    const suffixes = ['2', '_ph', '_26', '_bakes', '7', '24', '99'];
+    final results = <String>[];
+    final seen = <String>{trimmed.toLowerCase()};
+    for (final suffix in suffixes) {
+      if (results.length >= count) break;
+      final candidate = '$base$suffix';
+      if (candidate.length <= 80 && seen.add(candidate.toLowerCase())) {
+        results.add(candidate);
+      }
+    }
+    return results;
+  }
+
+  Future<UsernameAvailability> checkUsernameAvailability(
+    String rawUsername,
+  ) async {
+    final trimmed = rawUsername.trim();
+    if (trimmed.length < 3 || trimmed.length > 80) {
+      return const UsernameAvailability(available: false);
+    }
+
+    final client = _client;
+    if (client == null) {
+      return const UsernameAvailability(available: true);
+    }
+
+    try {
+      final result = await client.rpc<dynamic>(
+        'check_username_availability',
+        params: {'p_username': trimmed},
+      );
+      if (result is Map) {
+        final available = result['available'] as bool? ?? true;
+        final rawSuggestions = (result['suggestions'] as List<dynamic>? ?? [])
+            .whereType<String>()
+            .map((s) => s.trim())
+            .where((s) => s.isNotEmpty)
+            .toList();
+        return UsernameAvailability(
+          available: available,
+          suggestions: available
+              ? const []
+              : (rawSuggestions.isNotEmpty
+                  ? rawSuggestions
+                  : generateUsernameSuggestions(trimmed)),
+          verifiedByServer: true,
+        );
+      }
+    } catch (_) {
+      // If the RPC has not been deployed yet on the target Supabase project,
+      // fall back cleanly and rely on the unique constraint during submit.
+    }
+
+    return const UsernameAvailability(available: true);
+  }
+
+  void clearError() {
+    if (state.errorMessage != null || state.usernameSuggestions.isNotEmpty) {
+      state = state.copyWith(clearError: true, clearUsernameSuggestions: true);
+    }
   }
 
   Future<bool> signIn({
@@ -240,7 +435,15 @@ class AuthController extends Notifier<AuthSessionState> {
     }
   }
 
-  Future<({bool ok, bool needsEmailConfirmation})> signUp({
+  Future<
+      ({
+        bool ok,
+        bool needsEmailConfirmation,
+        bool emailAlreadyRegistered,
+        bool usernameTaken,
+        bool phoneAlreadyRegistered,
+        List<String> usernameSuggestions,
+      })> signUp({
     required String username,
     required String email,
     required String password,
@@ -250,17 +453,69 @@ class AuthController extends Notifier<AuthSessionState> {
     final client = _client;
     if (client == null) {
       state = state.copyWith(errorMessage: 'Missing Supabase configuration.');
-      return (ok: false, needsEmailConfirmation: false);
+      return (
+        ok: false,
+        needsEmailConfirmation: false,
+        emailAlreadyRegistered: false,
+        usernameTaken: false,
+        phoneAlreadyRegistered: false,
+        usernameSuggestions: const <String>[],
+      );
     }
 
+    final trimmedUsername = username.trim();
+    final trimmedEmail = email.trim();
+    final normalizedPhone = normalizePhoneNumber(phone);
     state = const AuthSessionState(isLoading: true);
+
+    final availability = await checkUsernameAvailability(trimmedUsername);
+    if (!availability.available && availability.verifiedByServer) {
+      final suggestions = availability.suggestions.isNotEmpty
+          ? availability.suggestions
+          : generateUsernameSuggestions(trimmedUsername);
+      state = state.copyWith(
+        isLoading: false,
+        errorMessage:
+            'Username "$trimmedUsername" is already taken. Try one of the available suggestions below.',
+        usernameSuggestions: suggestions,
+      );
+      return (
+        ok: false,
+        needsEmailConfirmation: false,
+        emailAlreadyRegistered: false,
+        usernameTaken: true,
+        phoneAlreadyRegistered: false,
+        usernameSuggestions: suggestions,
+      );
+    }
+
+    if (normalizedPhone != null) {
+      final phoneAvailability = await checkPhoneAvailability(normalizedPhone);
+      if (!phoneAvailability.available && phoneAvailability.verifiedByServer) {
+        state = state.copyWith(
+          isLoading: false,
+          errorMessage:
+              'That mobile number ($normalizedPhone) is already linked to an existing account. Log in instead.',
+          clearUsernameSuggestions: true,
+        );
+        return (
+          ok: false,
+          needsEmailConfirmation: false,
+          emailAlreadyRegistered: false,
+          usernameTaken: false,
+          phoneAlreadyRegistered: true,
+          usernameSuggestions: const <String>[],
+        );
+      }
+    }
+
     try {
       final response = await client.auth.signUp(
-        email: email.trim(),
+        email: trimmedEmail,
         password: password,
         data: {
-          'username': username.trim(),
-          if (phone != null && phone.trim().isNotEmpty) 'phone': phone.trim(),
+          'username': trimmedUsername,
+          if (normalizedPhone != null) 'phone': normalizedPhone,
           if (address != null && address.trim().isNotEmpty)
             'address': address.trim(),
         },
@@ -268,17 +523,118 @@ class AuthController extends Notifier<AuthSessionState> {
 
       if (response.session != null && response.user != null) {
         await _loadProfile(response.user!);
-        return (ok: true, needsEmailConfirmation: false);
+        return (
+          ok: true,
+          needsEmailConfirmation: false,
+          emailAlreadyRegistered: false,
+          usernameTaken: false,
+          phoneAlreadyRegistered: false,
+          usernameSuggestions: const <String>[],
+        );
       }
 
-      state = state.copyWith(isLoading: false, clearError: true);
-      return (ok: true, needsEmailConfirmation: true);
+      // When email confirmation is enabled, Supabase returns a user with an
+      // empty identities list instead of throwing an error if the email is
+      // already registered.
+      final identities = response.user?.identities;
+      if (response.user != null && identities != null && identities.isEmpty) {
+        state = state.copyWith(
+          isLoading: false,
+          errorMessage:
+              'An account with $trimmedEmail is already registered. Log in instead.',
+          clearUsernameSuggestions: true,
+        );
+        return (
+          ok: false,
+          needsEmailConfirmation: false,
+          emailAlreadyRegistered: true,
+          usernameTaken: false,
+          phoneAlreadyRegistered: false,
+          usernameSuggestions: const <String>[],
+        );
+      }
+
+      state = state.copyWith(
+        isLoading: false,
+        clearError: true,
+        clearUsernameSuggestions: true,
+      );
+      return (
+        ok: true,
+        needsEmailConfirmation: true,
+        emailAlreadyRegistered: false,
+        usernameTaken: false,
+        phoneAlreadyRegistered: false,
+        usernameSuggestions: const <String>[],
+      );
     } catch (e) {
+      final emailExists = _isEmailAlreadyRegisteredError(e);
+      if (emailExists) {
+        state = state.copyWith(
+          isLoading: false,
+          errorMessage:
+              'An account with $trimmedEmail is already registered. Log in instead.',
+          clearUsernameSuggestions: true,
+        );
+        return (
+          ok: false,
+          needsEmailConfirmation: false,
+          emailAlreadyRegistered: true,
+          usernameTaken: false,
+          phoneAlreadyRegistered: false,
+          usernameSuggestions: const <String>[],
+        );
+      }
+
+      if (_isPhoneTakenError(e)) {
+        state = state.copyWith(
+          isLoading: false,
+          errorMessage:
+              'That mobile number is already linked to an existing account. Log in instead.',
+          clearUsernameSuggestions: true,
+        );
+        return (
+          ok: false,
+          needsEmailConfirmation: false,
+          emailAlreadyRegistered: false,
+          usernameTaken: false,
+          phoneAlreadyRegistered: true,
+          usernameSuggestions: const <String>[],
+        );
+      }
+
+      final usernameTaken = _isUsernameTakenError(e);
+      if (usernameTaken) {
+        final suggestions = generateUsernameSuggestions(trimmedUsername);
+        state = state.copyWith(
+          isLoading: false,
+          errorMessage:
+              'Username "$trimmedUsername" is already taken. Try one of the suggestions below.',
+          usernameSuggestions: suggestions,
+        );
+        return (
+          ok: false,
+          needsEmailConfirmation: false,
+          emailAlreadyRegistered: false,
+          usernameTaken: true,
+          phoneAlreadyRegistered: false,
+          usernameSuggestions: suggestions,
+        );
+      }
+
       state = state.copyWith(
         isLoading: false,
         errorMessage: _friendlyAuthError(e),
+        clearUsernameSuggestions: true,
       );
-      return (ok: false, needsEmailConfirmation: false);
+      return (
+        ok: false,
+        needsEmailConfirmation: false,
+        emailAlreadyRegistered: false,
+        usernameTaken: false,
+        phoneAlreadyRegistered: false,
+        usernameSuggestions: const <String>[],
+      );
     }
   }
 
@@ -296,13 +652,51 @@ class AuthController extends Notifier<AuthSessionState> {
       return false;
     }
 
-    state = state.copyWith(isLoading: true, clearError: true);
+    final trimmedUsername = username.trim();
+    final normalizedPhone = normalizePhoneNumber(phone);
+    state = state.copyWith(
+      isLoading: true,
+      clearError: true,
+      clearUsernameSuggestions: true,
+    );
+
+    final currentUsername = state.profile?.username.trim() ?? '';
+    if (trimmedUsername.toLowerCase() != currentUsername.toLowerCase()) {
+      final availability = await checkUsernameAvailability(trimmedUsername);
+      if (!availability.available && availability.verifiedByServer) {
+        final suggestions = availability.suggestions.isNotEmpty
+            ? availability.suggestions
+            : generateUsernameSuggestions(trimmedUsername);
+        state = state.copyWith(
+          isLoading: false,
+          errorMessage:
+              'Username "$trimmedUsername" is already taken. Try one of the available suggestions below.',
+          usernameSuggestions: suggestions,
+        );
+        return false;
+      }
+    }
+
+    final currentPhone = normalizePhoneNumber(state.profile?.phone);
+    if (normalizedPhone != null && normalizedPhone != currentPhone) {
+      final phoneAvailability = await checkPhoneAvailability(normalizedPhone);
+      if (!phoneAvailability.available && phoneAvailability.verifiedByServer) {
+        state = state.copyWith(
+          isLoading: false,
+          errorMessage:
+              'That mobile number ($normalizedPhone) is already linked to another account.',
+          clearUsernameSuggestions: true,
+        );
+        return false;
+      }
+    }
+
     try {
       final data = await client
           .from('profiles')
           .update({
-            'username': username.trim(),
-            'phone': phone.trim().isEmpty ? null : phone.trim(),
+            'username': trimmedUsername,
+            'phone': normalizedPhone,
             'address': address.trim().isEmpty ? null : address.trim(),
           })
           .eq('id', user.id)
@@ -312,12 +706,33 @@ class AuthController extends Notifier<AuthSessionState> {
         profile: UserProfile.fromMap(data, email: user.email ?? ''),
         isLoading: false,
         clearError: true,
+        clearUsernameSuggestions: true,
       );
       return true;
     } catch (error) {
+      if (_isPhoneTakenError(error)) {
+        state = state.copyWith(
+          isLoading: false,
+          errorMessage:
+              'That mobile number is already linked to another account.',
+          clearUsernameSuggestions: true,
+        );
+        return false;
+      }
+      if (_isUsernameTakenError(error)) {
+        final suggestions = generateUsernameSuggestions(trimmedUsername);
+        state = state.copyWith(
+          isLoading: false,
+          errorMessage:
+              'Username "$trimmedUsername" is already taken. Try one of the suggestions below.',
+          usernameSuggestions: suggestions,
+        );
+        return false;
+      }
       state = state.copyWith(
         isLoading: false,
         errorMessage: _friendlyAuthError(error),
+        clearUsernameSuggestions: true,
       );
       return false;
     }

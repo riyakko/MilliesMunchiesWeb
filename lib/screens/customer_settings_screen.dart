@@ -106,6 +106,14 @@ class _CustomerSettingsScreenState
                   TextFormField(
                     controller: _usernameController,
                     textCapitalization: TextCapitalization.words,
+                    onChanged: (_) {
+                      if (ref
+                          .read(authControllerProvider)
+                          .usernameSuggestions
+                          .isNotEmpty) {
+                        ref.read(authControllerProvider.notifier).clearError();
+                      }
+                    },
                     decoration: const InputDecoration(
                       labelText: 'Username',
                       prefixIcon: Icon(Icons.person_outline),
@@ -118,6 +126,61 @@ class _CustomerSettingsScreenState
                       return null;
                     },
                   ),
+                  if (auth.usernameSuggestions.isNotEmpty) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    Container(
+                      padding: const EdgeInsets.all(AppSpacing.sm),
+                      decoration: BoxDecoration(
+                        color: AppColors.flashErrorBg,
+                        borderRadius: AppRadius.inputAll,
+                        border: Border.all(
+                          color: AppColors.danger.withValues(alpha: 0.35),
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'That username is already taken. Try one of these:',
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodySmall
+                                ?.copyWith(
+                                  color: AppColors.danger,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                          ),
+                          const SizedBox(height: AppSpacing.xs),
+                          Wrap(
+                            spacing: AppSpacing.xs,
+                            runSpacing: AppSpacing.xs,
+                            children: [
+                              for (final suggestion in auth.usernameSuggestions)
+                                ActionChip(
+                                  label: Text(suggestion),
+                                  avatar: const Icon(
+                                    Icons.add_circle_outline,
+                                    size: 16,
+                                  ),
+                                  onPressed: () {
+                                    _usernameController.value =
+                                        TextEditingValue(
+                                      text: suggestion,
+                                      selection: TextSelection.collapsed(
+                                        offset: suggestion.length,
+                                      ),
+                                    );
+                                    ref
+                                        .read(authControllerProvider.notifier)
+                                        .clearError();
+                                  },
+                                ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: AppSpacing.md),
                   TextFormField(
                     controller: _phoneController,
@@ -126,9 +189,17 @@ class _CustomerSettingsScreenState
                       labelText: 'Phone number',
                       prefixIcon: Icon(Icons.phone_outlined),
                     ),
-                    validator: (value) => (value?.trim().length ?? 0) > 40
-                        ? 'Phone number must be 40 characters or fewer.'
-                        : null,
+                    validator: (value) {
+                      final trimmed = value?.trim() ?? '';
+                      if (trimmed.length > 40) {
+                        return 'Phone number must be 40 characters or fewer.';
+                      }
+                      if (trimmed.isNotEmpty &&
+                          !AuthController.isValidMobileNumber(trimmed)) {
+                        return 'Enter a valid mobile number (e.g. 0917 123 4567).';
+                      }
+                      return null;
+                    },
                   ),
                   const SizedBox(height: AppSpacing.md),
                   TextFormField(

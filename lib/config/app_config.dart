@@ -9,7 +9,10 @@ abstract final class AppConfig {
     'SUPABASE_URL',
     defaultValue: 'https://ksmoesukwmalkhnzxtpw.supabase.co',
   );
-  static const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
+  static const supabaseAnonKey = String.fromEnvironment(
+    'SUPABASE_ANON_KEY',
+    defaultValue: 'sb_publishable_7LgrfVxFtVrlAvEY2sba4Q_MOczq7U9',
+  );
 
   // Storage buckets (created by the SQL migration)
   static const productImagesBucket = 'product-images';

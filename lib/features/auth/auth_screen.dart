@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -28,36 +30,189 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   final _addressController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _passwordFocusNode = FocusNode();
 
   late bool _isSignUp = widget.initialSignUp;
   bool _obscurePassword = true;
+  String? _existingAccountEmail;
+  bool _phoneAlreadyRegistered = false;
+  Timer? _usernameDebounce;
+  bool _checkingUsername = false;
+  bool? _usernameAvailable;
+  List<String> _usernameSuggestions = const [];
+  String _lastCheckedUsername = '';
+  Timer? _phoneDebounce;
+  bool _checkingPhone = false;
+  bool? _phoneAvailable;
+  String _lastCheckedPhone = '';
 
   @override
   void dispose() {
+    _usernameDebounce?.cancel();
+    _phoneDebounce?.cancel();
     _usernameController.dispose();
     _phoneController.dispose();
     _addressController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
+    _passwordFocusNode.dispose();
     super.dispose();
+  }
+
+  void _onPhoneChanged(String value) {
+    _phoneDebounce?.cancel();
+    final normalized = AuthController.normalizePhoneNumber(value);
+
+    if (_phoneAvailable != null || _phoneAlreadyRegistered) {
+      setState(() {
+        _phoneAvailable = null;
+        _phoneAlreadyRegistered = false;
+        _checkingPhone = false;
+      });
+    }
+
+    if (!_isSignUp ||
+        normalized == null ||
+        !AuthController.isValidMobileNumber(value)) {
+      return;
+    }
+
+    _phoneDebounce = Timer(const Duration(milliseconds: 450), () async {
+      if (!mounted || !_isSignUp) return;
+      final current = AuthController.normalizePhoneNumber(_phoneController.text);
+      if (current != normalized) return;
+
+      setState(() {
+        _checkingPhone = true;
+        _lastCheckedPhone = normalized;
+      });
+
+      final result = await ref
+          .read(authControllerProvider.notifier)
+          .checkPhoneAvailability(normalized);
+
+      if (!mounted ||
+          AuthController.normalizePhoneNumber(_phoneController.text) !=
+              normalized) {
+        return;
+      }
+      setState(() {
+        _checkingPhone = false;
+        if (!result.verifiedByServer) {
+          _phoneAvailable = null;
+        } else {
+          _phoneAvailable = result.available;
+          _phoneAlreadyRegistered = !result.available;
+        }
+      });
+    });
+  }
+
+  void _onUsernameChanged(String value) {
+    _usernameDebounce?.cancel();
+    final trimmed = value.trim();
+
+    if (_usernameSuggestions.isNotEmpty || _usernameAvailable != null) {
+      setState(() {
+        _usernameSuggestions = const [];
+        _usernameAvailable = null;
+        _checkingUsername = false;
+      });
+    }
+
+    if (!_isSignUp || trimmed.length < 3 || trimmed.length > 80) {
+      return;
+    }
+
+    _usernameDebounce = Timer(const Duration(milliseconds: 450), () async {
+      if (!mounted || !_isSignUp) return;
+      final current = _usernameController.text.trim();
+      if (current != trimmed) return;
+
+      setState(() {
+        _checkingUsername = true;
+        _lastCheckedUsername = current;
+      });
+
+      final result = await ref
+          .read(authControllerProvider.notifier)
+          .checkUsernameAvailability(current);
+
+      if (!mounted || _usernameController.text.trim() != current) return;
+      setState(() {
+        _checkingUsername = false;
+        if (!result.verifiedByServer) {
+          _usernameAvailable = null;
+          _usernameSuggestions = const [];
+        } else {
+          _usernameAvailable = result.available;
+          _usernameSuggestions = result.suggestions;
+        }
+      });
+    });
+  }
+
+  void _applyUsernameSuggestion(String suggestion) {
+    _usernameDebounce?.cancel();
+    ref.read(authControllerProvider.notifier).clearError();
+    _usernameController.value = TextEditingValue(
+      text: suggestion,
+      selection: TextSelection.collapsed(offset: suggestion.length),
+    );
+    setState(() {
+      _checkingUsername = false;
+      _usernameAvailable = true;
+      _usernameSuggestions = const [];
+      _lastCheckedUsername = suggestion;
+    });
   }
 
   Future<void> _submit() async {
     if (ref.read(authControllerProvider).isLoading) return;
     if (!_formKey.currentState!.validate()) return;
 
+    if (_existingAccountEmail != null || _phoneAlreadyRegistered) {
+      setState(() {
+        _existingAccountEmail = null;
+        _phoneAlreadyRegistered = false;
+      });
+    }
+
     final controller = ref.read(authControllerProvider.notifier);
 
     if (_isSignUp) {
+      final submittedEmail = _emailController.text.trim();
       final result = await controller.signUp(
         username: _usernameController.text,
-        email: _emailController.text,
+        email: submittedEmail,
         password: _passwordController.text,
         phone: _phoneController.text,
         address: _addressController.text,
       );
 
-      if (!mounted || !result.ok) return;
+      if (!mounted) return;
+      if (result.emailAlreadyRegistered) {
+        setState(() => _existingAccountEmail = submittedEmail);
+        return;
+      }
+      if (result.usernameTaken) {
+        setState(() {
+          _usernameAvailable = false;
+          _usernameSuggestions = result.usernameSuggestions;
+          _lastCheckedUsername = _usernameController.text.trim();
+        });
+        return;
+      }
+      if (result.phoneAlreadyRegistered) {
+        setState(() {
+          _phoneAvailable = false;
+          _phoneAlreadyRegistered = true;
+          _lastCheckedPhone =
+              AuthController.normalizePhoneNumber(_phoneController.text) ?? '';
+        });
+        return;
+      }
+      if (!result.ok) return;
 
       if (result.needsEmailConfirmation) {
         ScaffoldMessenger.of(context)
@@ -102,10 +257,39 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
 
   void _switchMode(bool signUp) {
     if (_isSignUp == signUp) return;
+    _usernameDebounce?.cancel();
+    _phoneDebounce?.cancel();
+    ref.read(authControllerProvider.notifier).clearError();
     setState(() {
       _isSignUp = signUp;
+      _existingAccountEmail = null;
+      _phoneAlreadyRegistered = false;
+      _checkingUsername = false;
+      _usernameAvailable = null;
+      _usernameSuggestions = const [];
+      _checkingPhone = false;
+      _phoneAvailable = null;
       _formKey.currentState?.reset();
     });
+  }
+
+  void _switchToLoginWithEmail(String email) {
+    _usernameDebounce?.cancel();
+    _phoneDebounce?.cancel();
+    ref.read(authControllerProvider.notifier).clearError();
+    setState(() {
+      _isSignUp = false;
+      _existingAccountEmail = null;
+      _phoneAlreadyRegistered = false;
+      _checkingUsername = false;
+      _usernameAvailable = null;
+      _usernameSuggestions = const [];
+      _checkingPhone = false;
+      _phoneAvailable = null;
+    });
+    _emailController.text = email;
+    _passwordController.clear();
+    _passwordFocusNode.requestFocus();
   }
 
   @override
@@ -176,10 +360,33 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                       TextFormField(
                         controller: _usernameController,
                         textInputAction: TextInputAction.next,
-                        decoration: const InputDecoration(
+                        onChanged: _onUsernameChanged,
+                        decoration: InputDecoration(
                           labelText: 'Username',
                           hintText: 'e.g. millie_baker',
-                          prefixIcon: Icon(Icons.alternate_email),
+                          prefixIcon: const Icon(Icons.alternate_email),
+                          suffixIcon: _checkingUsername
+                              ? const Padding(
+                                  padding: EdgeInsets.all(12),
+                                  child: SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  ),
+                                )
+                              : _usernameAvailable == true
+                                  ? const Icon(
+                                      Icons.check_circle_outline,
+                                      color: AppColors.ok,
+                                    )
+                                  : _usernameAvailable == false
+                                      ? const Icon(
+                                          Icons.error_outline,
+                                          color: AppColors.danger,
+                                        )
+                                      : null,
                         ),
                         validator: (value) {
                           if (!_isSignUp) return null;
@@ -190,20 +397,125 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                           if (v.length > 80) {
                             return 'Username must be 80 characters or fewer.';
                           }
+                          if (_usernameAvailable == false &&
+                              v == _lastCheckedUsername) {
+                            return 'That username is already taken.';
+                          }
                           return null;
                         },
                       ),
+                      if (_usernameSuggestions.isNotEmpty) ...[
+                        const SizedBox(height: AppSpacing.sm),
+                        Container(
+                          padding: const EdgeInsets.all(AppSpacing.sm),
+                          decoration: BoxDecoration(
+                            color: AppColors.flashErrorBg,
+                            borderRadius: AppRadius.inputAll,
+                            border: Border.all(
+                              color: AppColors.danger.withValues(alpha: 0.35),
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'That username is already taken. Try one of these:',
+                                style: textTheme.bodySmall?.copyWith(
+                                  color: AppColors.danger,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(height: AppSpacing.xs),
+                              Wrap(
+                                spacing: AppSpacing.xs,
+                                runSpacing: AppSpacing.xs,
+                                children: [
+                                  for (final suggestion in _usernameSuggestions)
+                                    ActionChip(
+                                      label: Text(suggestion),
+                                      avatar: const Icon(
+                                        Icons.add_circle_outline,
+                                        size: 16,
+                                      ),
+                                      onPressed: () =>
+                                          _applyUsernameSuggestion(suggestion),
+                                    ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: AppSpacing.md),
                       TextFormField(
                         controller: _phoneController,
                         keyboardType: TextInputType.phone,
                         textInputAction: TextInputAction.next,
-                        decoration: const InputDecoration(
+                        onChanged: _onPhoneChanged,
+                        decoration: InputDecoration(
                           labelText: 'Mobile Number',
                           hintText: '09XX XXX XXXX',
-                          prefixIcon: Icon(Icons.phone_outlined),
+                          prefixIcon: const Icon(Icons.phone_outlined),
+                          suffixIcon: _checkingPhone
+                              ? const Padding(
+                                  padding: EdgeInsets.all(12),
+                                  child: SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  ),
+                                )
+                              : _phoneAvailable == true
+                                  ? const Icon(
+                                      Icons.check_circle_outline,
+                                      color: AppColors.ok,
+                                    )
+                                  : _phoneAvailable == false
+                                      ? const Icon(
+                                          Icons.error_outline,
+                                          color: AppColors.danger,
+                                        )
+                                      : null,
                         ),
+                        validator: (value) {
+                          if (!_isSignUp) return null;
+                          final raw = value?.trim() ?? '';
+                          if (raw.isEmpty) {
+                            return 'Please enter your mobile number.';
+                          }
+                          if (!AuthController.isValidMobileNumber(raw)) {
+                            return 'Enter a valid mobile number (e.g. 0917 123 4567).';
+                          }
+                          final normalized =
+                              AuthController.normalizePhoneNumber(raw);
+                          if (_phoneAvailable == false &&
+                              normalized == _lastCheckedPhone) {
+                            return 'That mobile number is already registered.';
+                          }
+                          return null;
+                        },
                       ),
+                      if (_phoneAvailable == false) ...[
+                        const SizedBox(height: AppSpacing.xs),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'This mobile number is already linked to an account.',
+                                style: textTheme.bodySmall?.copyWith(
+                                  color: AppColors.danger,
+                                ),
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: () => _switchMode(false),
+                              child: const Text('Log in'),
+                            ),
+                          ],
+                        ),
+                      ],
                       const SizedBox(height: AppSpacing.md),
                       TextFormField(
                         controller: _addressController,
@@ -239,6 +551,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                     const SizedBox(height: AppSpacing.md),
                     TextFormField(
                       controller: _passwordController,
+                      focusNode: _passwordFocusNode,
                       obscureText: _obscurePassword,
                       textInputAction: TextInputAction.done,
                       autofillHints: [
@@ -290,23 +603,55 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                             color: AppColors.danger.withValues(alpha: 0.35),
                           ),
                         ),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            const Icon(
-                              Icons.error_outline,
-                              size: 18,
-                              color: AppColors.danger,
-                            ),
-                            const SizedBox(width: AppSpacing.sm),
-                            Expanded(
-                              child: Text(
-                                authState.errorMessage!,
-                                style: textTheme.bodySmall?.copyWith(
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Icon(
+                                  Icons.error_outline,
+                                  size: 18,
                                   color: AppColors.danger,
                                 ),
-                              ),
+                                const SizedBox(width: AppSpacing.sm),
+                                Expanded(
+                                  child: Text(
+                                    authState.errorMessage!,
+                                    style: textTheme.bodySmall?.copyWith(
+                                      color: AppColors.danger,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
+                            if (_isSignUp &&
+                                (_existingAccountEmail != null ||
+                                    _phoneAlreadyRegistered)) ...[
+                              const SizedBox(height: AppSpacing.sm),
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: OutlinedButton.icon(
+                                  onPressed: authState.isLoading
+                                      ? null
+                                      : () {
+                                          if (_existingAccountEmail != null) {
+                                            _switchToLoginWithEmail(
+                                              _existingAccountEmail!,
+                                            );
+                                          } else {
+                                            _switchMode(false);
+                                          }
+                                        },
+                                  icon: const Icon(Icons.login, size: 16),
+                                  label: Text(
+                                    _existingAccountEmail != null
+                                        ? 'Log in with $_existingAccountEmail'
+                                        : 'Log in instead',
+                                  ),
+                                ),
+                              ),
+                            ],
                           ],
                         ),
                       ),
