@@ -1592,38 +1592,102 @@ Widget _productImage(
   BoxFit fit = BoxFit.cover,
   int cacheWidth = 640,
 }) {
+  Widget assetFallback() => Image.asset(
+        'assets/images/product_placeholder.jpg',
+        width: width,
+        height: height,
+        cacheWidth: cacheWidth,
+        fit: fit,
+        gaplessPlayback: true,
+      );
+
   if ((image.startsWith('http://') || image.startsWith('https://')) &&
       !_failedProductImageUrls.contains(image)) {
-    return Image.network(
-      image,
+    return ColoredBox(
+      color: AppColors.surface,
+      child: Image.network(
+        image,
+        width: width,
+        height: height,
+        cacheWidth: cacheWidth,
+        fit: fit,
+        gaplessPlayback: true,
+        loadingBuilder: (context, child, loadingProgress) {
+          if (loadingProgress == null) return child;
+          return const _ImageShimmerPlaceholder();
+        },
+        errorBuilder: (_, __, ___) {
+          _failedProductImageUrls.add(image);
+          return assetFallback();
+        },
+      ),
+    );
+  }
+  return ColoredBox(
+    color: AppColors.surface,
+    child: Image.asset(
+      image.startsWith('http://') || image.startsWith('https://')
+          ? 'assets/images/product_placeholder.jpg'
+          : image,
       width: width,
       height: height,
       cacheWidth: cacheWidth,
       fit: fit,
       gaplessPlayback: true,
-      errorBuilder: (_, __, ___) {
-        _failedProductImageUrls.add(image);
-        return Image.asset(
-          'assets/images/product_placeholder.jpg',
-          width: width,
-          height: height,
-          cacheWidth: cacheWidth,
-          fit: fit,
-          gaplessPlayback: true,
-        );
-      },
+    ),
+  );
+}
+
+class _ImageShimmerPlaceholder extends StatefulWidget {
+  const _ImageShimmerPlaceholder();
+
+  @override
+  State<_ImageShimmerPlaceholder> createState() =>
+      _ImageShimmerPlaceholderState();
+}
+
+class _ImageShimmerPlaceholderState extends State<_ImageShimmerPlaceholder>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 950),
     );
   }
-  return Image.asset(
-    image.startsWith('http://') || image.startsWith('https://')
-        ? 'assets/images/product_placeholder.jpg'
-        : image,
-    width: width,
-    height: height,
-    cacheWidth: cacheWidth,
-    fit: fit,
-    gaplessPlayback: true,
-  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller.stop();
+    } else if (!_controller.isAnimating) {
+      _controller.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (_, __) => ColoredBox(
+        color: Color.lerp(
+          AppColors.surface,
+          AppColors.accent.withValues(alpha: 0.14),
+          _controller.value,
+        )!,
+      ),
+    );
+  }
 }
 
 class _ProductCard extends StatefulWidget {
