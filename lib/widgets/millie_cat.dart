@@ -115,6 +115,7 @@ class _MillieCatOverlayState extends State<MillieCatOverlay>
 
   double _x = 28;
   double _yFromBottom = 10;
+  final ValueNotifier<Offset> _pos = ValueNotifier<Offset>(const Offset(28, 10));
   double _vy = 0;
   int _facing = 1; // 1 = right, -1 = left
   bool _zooming = false;
@@ -173,6 +174,7 @@ class _MillieCatOverlayState extends State<MillieCatOverlay>
     widget.eventNotifier.removeListener(_onWorldEvent);
     _speechTimer?.cancel();
     _heartTimer?.cancel();
+    _pos.dispose();
     _ticker.dispose();
     super.dispose();
   }
@@ -315,14 +317,16 @@ class _MillieCatOverlayState extends State<MillieCatOverlay>
     }
     if (dx.abs() > 2.5) _lastDragDx = dx;
 
-    setState(() {
-      _x = (_x + dx).clamp(8, _viewportWidth - _catWidth - 8);
-      _yFromBottom = (_yFromBottom - details.delta.dy)
-          .clamp(10, _viewportHeight - _catHeight - 80);
-      if (dx.abs() > 1.5) {
-        _facing = dx > 0 ? 1 : -1;
+    _x = (_x + dx).clamp(8, _viewportWidth - _catWidth - 8);
+    _yFromBottom = (_yFromBottom - details.delta.dy)
+        .clamp(10, _viewportHeight - _catHeight - 80);
+    _pos.value = Offset(_x, _yFromBottom);
+    if (dx.abs() > 1.5) {
+      final nextFacing = dx > 0 ? 1 : -1;
+      if (nextFacing != _facing) {
+        setState(() => _facing = nextFacing);
       }
-    });
+    }
   }
 
   void _onDragEnd(DragEndDetails details) {
@@ -363,19 +367,24 @@ class _MillieCatOverlayState extends State<MillieCatOverlay>
       _annoyance = (_annoyance - 15 * dt).clamp(0.0, 100.0);
     }
 
-    var dirty = false;
+    var stateDirty = false;
+    var posDirty = false;
 
     // Keep within current responsive floor bounds.
     if (_x > _maxX) {
       _x = _maxX;
-      _facing = -1;
-      dirty = true;
+      if (_facing != -1) {
+        _facing = -1;
+        stateDirty = true;
+      }
+      posDirty = true;
     }
 
     if (_behavior == _MillieBehavior.falling ||
         _yFromBottom > widget.floorBottom) {
       _vy += _gravity * dt;
       _yFromBottom -= _vy * dt;
+      posDirty = true;
       if (_yFromBottom <= widget.floorBottom) {
         _yFromBottom = widget.floorBottom;
         _vy = 0;
@@ -383,13 +392,15 @@ class _MillieCatOverlayState extends State<MillieCatOverlay>
           _behavior = _MillieBehavior.sit;
           _pose = _MilliePose.sit;
           _stateTimer = 1.8;
+          stateDirty = true;
         }
       }
-      if (mounted) setState(() {});
+      if (posDirty) _pos.value = Offset(_x, _yFromBottom);
+      if (stateDirty && mounted) setState(() {});
       if (_behavior == _MillieBehavior.falling) return;
     } else if (_yFromBottom < widget.floorBottom) {
       _yFromBottom = (_yFromBottom + 240 * dt).clamp(0, widget.floorBottom);
-      dirty = true;
+      posDirty = true;
     }
 
     _stateTimer -= dt;
@@ -398,12 +409,19 @@ class _MillieCatOverlayState extends State<MillieCatOverlay>
     if (_behavior == _MillieBehavior.walk) {
       final speed = _zooming ? _zoomieSpeed : _walkSpeed;
       _x += _facing * speed * dt;
+      posDirty = true;
       if (_x <= 16) {
         _x = 16;
-        _facing = 1;
+        if (_facing != 1) {
+          _facing = 1;
+          stateDirty = true;
+        }
       } else if (_x >= _maxX) {
         _x = _maxX;
-        _facing = -1;
+        if (_facing != -1) {
+          _facing = -1;
+          stateDirty = true;
+        }
       }
       final stepInterval = _zooming ? 0.09 : 0.16;
       if (_animTimer >= stepInterval) {
@@ -415,8 +433,8 @@ class _MillieCatOverlayState extends State<MillieCatOverlay>
           2 => _MilliePose.walk3,
           _ => _MilliePose.walk4,
         };
+        stateDirty = true;
       }
-      dirty = true;
     } else if (_behavior == _MillieBehavior.sit) {
       if (_animTimer >= 0.95) {
         _animTimer = 0;
@@ -427,22 +445,25 @@ class _MillieCatOverlayState extends State<MillieCatOverlay>
           2 => _MilliePose.sit,
           _ => _MilliePose.blink,
         };
-        dirty = true;
+        stateDirty = true;
       }
     } else if (_behavior == _MillieBehavior.sleep) {
       if (_animTimer >= 1.6) {
         _animTimer = 0;
         _animFrame = 1 - _animFrame;
-        dirty = true;
+        stateDirty = true;
       }
     }
 
     if (_stateTimer <= 0) {
       _pickNextBehavior();
-      dirty = true;
+      stateDirty = true;
     }
 
-    if (dirty && mounted) {
+    if (posDirty) {
+      _pos.value = Offset(_x, _yFromBottom);
+    }
+    if (stateDirty && mounted) {
       setState(() {});
     }
   }
@@ -486,182 +507,189 @@ class _MillieCatOverlayState extends State<MillieCatOverlay>
   Widget build(BuildContext context) {
     if (_dismissed) return const SizedBox.shrink();
 
-    final speechLeft =
-        (_x - 44).clamp(12.0, math.max(12.0, _viewportWidth - 224)).toDouble();
-
-    // Bounce is baked cleanly into the 4-frame 24x24 pixel art (walk2 & walk4
-    // shift +1 pixel up on-grid), so keep vertical position pixel-locked.
-    const double walkBob = 0.0;
-
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        if (_speech != null)
-          Positioned(
-            left: speechLeft,
-            bottom: _yFromBottom + _catHeight + 6,
-            child: IgnorePointer(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 212),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 11,
-                    vertical: 7,
+    final speechBubble = _speech == null
+        ? null
+        : IgnorePointer(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 212),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 11,
+                  vertical: 7,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.card,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: AppColors.accent.withValues(alpha: 0.35),
                   ),
-                  decoration: BoxDecoration(
-                    color: AppColors.card,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: AppColors.accent.withValues(alpha: 0.35),
+                  boxShadow: AppShadows.md,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'MILLIE',
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                            color: AppColors.muted,
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 1.1,
+                          ),
                     ),
-                    boxShadow: AppShadows.md,
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'MILLIE',
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                              color: AppColors.muted,
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 1.1,
-                            ),
+                    const SizedBox(height: 2),
+                    Text(
+                      _speech!,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: AppColors.text,
+                            fontSize: 11.5,
+                            height: 1.3,
+                          ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+
+    final catWidget = RepaintBoundary(
+      child: MouseRegion(
+        cursor: _behavior == _MillieBehavior.carried
+            ? SystemMouseCursors.grabbing
+            : SystemMouseCursors.grab,
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Semantics(
+              button: true,
+              label: 'Pet Millie the bakery cat',
+              child: Listener(
+                onPointerDown: (e) => _carryPointer = e.pointer,
+                onPointerUp: (_) {
+                  if (_behavior == _MillieBehavior.carried) {
+                    _onDragEnd(DragEndDetails());
+                  }
+                  _carryPointer = null;
+                },
+                onPointerCancel: (_) {
+                  if (_behavior == _MillieBehavior.carried) {
+                    _onDragEnd(DragEndDetails());
+                  }
+                  _carryPointer = null;
+                },
+                child: GestureDetector(
+                  onTap: _pet,
+                  onPanStart: _onDragStart,
+                  onPanUpdate: _onDragUpdate,
+                  onPanEnd: _onDragEnd,
+                  onPanCancel: () => _onDragEnd(DragEndDetails()),
+                  child: SizedBox(
+                    width: _catWidth,
+                    height: _catHeight,
+                    child: Transform(
+                      alignment: Alignment.center,
+                      transform: Matrix4.diagonal3Values(
+                        (-_facing).toDouble(),
+                        1.0,
+                        1.0,
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        _speech!,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: AppColors.text,
-                              fontSize: 11.5,
-                              height: 1.3,
-                            ),
+                      child: _MillieSheetSprite(
+                        pose: _pose,
+                        zooming: _zooming,
+                        showCrown: _crownUnlocked,
                       ),
-                    ],
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-        Positioned(
-          left: _x,
-          bottom: _yFromBottom + walkBob,
-          child: RepaintBoundary(
-            child: MouseRegion(
-              cursor: _behavior == _MillieBehavior.carried
-                  ? SystemMouseCursors.grabbing
-                  : SystemMouseCursors.grab,
-              onEnter: (_) => setState(() => _hovered = true),
-              onExit: (_) => setState(() => _hovered = false),
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Semantics(
-                    button: true,
-                    label: 'Pet Millie the bakery cat',
-                    child: Listener(
-                      onPointerDown: (e) => _carryPointer = e.pointer,
-                      onPointerUp: (_) {
-                        if (_behavior == _MillieBehavior.carried) {
-                          _onDragEnd(DragEndDetails());
-                        }
-                        _carryPointer = null;
+            if (_showHeart)
+              const Positioned(
+                right: 8,
+                top: -12,
+                child: IgnorePointer(
+                  child: Icon(
+                    Icons.favorite_rounded,
+                    size: 16,
+                    color: Color(0xFFE06D7E),
+                  ),
+                ),
+              ),
+            if (_pose == _MilliePose.sleep || _pose == _MilliePose.sleep2)
+              Positioned(
+                right: 2,
+                top: -6,
+                child: IgnorePointer(
+                  child: Text(
+                    _pose == _MilliePose.sleep ? 'zZz' : 'zZ',
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          fontSize: 10,
+                          color: AppColors.muted,
+                        ),
+                  ),
+                ),
+              ),
+            if (_hovered)
+              Positioned(
+                right: -4,
+                top: -4,
+                child: Tooltip(
+                  message: 'Hide Millie',
+                  child: Material(
+                    color: AppColors.card,
+                    shape: const CircleBorder(),
+                    elevation: 2,
+                    child: InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: () {
+                        _ticker.stop();
+                        setState(() => _dismissed = true);
                       },
-                      onPointerCancel: (_) {
-                        if (_behavior == _MillieBehavior.carried) {
-                          _onDragEnd(DragEndDetails());
-                        }
-                        _carryPointer = null;
-                      },
-                      child: GestureDetector(
-                        onTap: _pet,
-                        onPanStart: _onDragStart,
-                        onPanUpdate: _onDragUpdate,
-                        onPanEnd: _onDragEnd,
-                        onPanCancel: () => _onDragEnd(DragEndDetails()),
-                        child: SizedBox(
-                          width: _catWidth,
-                          height: _catHeight,
-                          child: Transform(
-                            alignment: Alignment.center,
-                            transform: Matrix4.diagonal3Values(
-                              (-_facing).toDouble(),
-                              1.0,
-                              1.0,
-                            ),
-                            child: _MillieSheetSprite(
-                              pose: _pose,
-                              zooming: _zooming,
-                              showCrown: _crownUnlocked,
-                            ),
-                          ),
+                      child: const SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: Icon(
+                          Icons.close_rounded,
+                          size: 13,
+                          color: AppColors.muted,
                         ),
                       ),
                     ),
                   ),
-                  if (_showHeart)
-                    const Positioned(
-                      right: 8,
-                      top: -12,
-                      child: IgnorePointer(
-                        child: Icon(
-                          Icons.favorite_rounded,
-                          size: 16,
-                          color: Color(0xFFE06D7E),
-                        ),
-                      ),
-                    ),
-                  if (_pose == _MilliePose.sleep || _pose == _MilliePose.sleep2)
-                    Positioned(
-                      right: 2,
-                      top: -6,
-                      child: IgnorePointer(
-                        child: Text(
-                          _pose == _MilliePose.sleep ? 'zZz' : 'zZ',
-                          style:
-                              Theme.of(context).textTheme.labelSmall?.copyWith(
-                                    fontSize: 10,
-                                    color: AppColors.muted,
-                                  ),
-                        ),
-                      ),
-                    ),
-                  if (_hovered)
-                    Positioned(
-                      right: -4,
-                      top: -4,
-                      child: Tooltip(
-                        message: 'Hide Millie',
-                        child: Material(
-                          color: AppColors.card,
-                          shape: const CircleBorder(),
-                          elevation: 2,
-                          child: InkWell(
-                            customBorder: const CircleBorder(),
-                            onTap: () {
-                              _ticker.stop();
-                              setState(() => _dismissed = true);
-                            },
-                            child: const SizedBox(
-                              width: 22,
-                              height: 22,
-                              child: Icon(
-                                Icons.close_rounded,
-                                size: 13,
-                                color: AppColors.muted,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
+                ),
               ),
-            ),
-          ),
+          ],
         ),
-      ],
+      ),
+    );
+
+    return ValueListenableBuilder<Offset>(
+      valueListenable: _pos,
+      child: catWidget,
+      builder: (context, pos, child) {
+        final speechLeft = (pos.dx - 44)
+            .clamp(12.0, math.max(12.0, _viewportWidth - 224))
+            .toDouble();
+        return Stack(
+          clipBehavior: Clip.none,
+          children: [
+            if (speechBubble != null)
+              Positioned(
+                left: speechLeft,
+                bottom: pos.dy + _catHeight + 6,
+                child: speechBubble,
+              ),
+            Positioned(
+              left: pos.dx,
+              bottom: pos.dy,
+              child: child!,
+            ),
+          ],
+        );
+      },
     );
   }
 }

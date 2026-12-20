@@ -62,9 +62,10 @@ class _BackToTopButtonState extends State<BackToTopButton> {
     if (_visible.value != shouldShow) {
       _visible.value = shouldShow;
     }
+    if (!shouldShow) return;
     final nextProgress =
         maxExtent > 0 ? (offset / maxExtent).clamp(0.0, 1.0) : 0.0;
-    if ((nextProgress - _progress.value).abs() >= 0.01) {
+    if ((nextProgress - _progress.value).abs() >= 0.025) {
       _progress.value = nextProgress;
     }
   }
@@ -75,8 +76,9 @@ class _BackToTopButtonState extends State<BackToTopButton> {
     final duration =
         reduceMotion ? Duration.zero : const Duration(milliseconds: 240);
 
-    return ValueListenableBuilder<bool>(
-      valueListenable: _visible,
+    return RepaintBoundary(
+      child: ValueListenableBuilder<bool>(
+        valueListenable: _visible,
       builder: (context, visible, _) {
         return IgnorePointer(
           ignoring: !visible,
@@ -152,6 +154,7 @@ class _BackToTopButtonState extends State<BackToTopButton> {
           ),
         );
       },
+      ),
     );
   }
 }

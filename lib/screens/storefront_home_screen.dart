@@ -769,24 +769,26 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
       ),
       body: Stack(
         children: [
-          SingleChildScrollView(
-            controller: _scrollController,
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1280),
-                child: Padding(
-                  padding:
-                      EdgeInsets.symmetric(horizontal: width < 600 ? 16 : 28),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (width >= 768 && _searchOpen) _buildSearchField(),
-                      _buildHero(isDesktop),
-                      _buildMenu(width),
-                      _buildBoxBanner(),
-                      _buildStory(),
-                      _buildFooter(width),
-                    ],
+          RepaintBoundary(
+            child: SingleChildScrollView(
+              controller: _scrollController,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1280),
+                  child: Padding(
+                    padding:
+                        EdgeInsets.symmetric(horizontal: width < 600 ? 16 : 28),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (width >= 768 && _searchOpen) _buildSearchField(),
+                        _buildHero(isDesktop),
+                        _buildMenu(width),
+                        _buildBoxBanner(),
+                        _buildStory(),
+                        _buildFooter(width),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -1034,7 +1036,11 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              Image.asset('assets/images/hero.jpg', fit: BoxFit.cover),
+              Image.asset(
+                'assets/images/hero.jpg',
+                fit: BoxFit.cover,
+                cacheWidth: 1200,
+              ),
               IgnorePointer(
                 child: DecoratedBox(
                   decoration: BoxDecoration(
@@ -1584,6 +1590,7 @@ Widget _productImage(
   double? width,
   double? height,
   BoxFit fit = BoxFit.cover,
+  int cacheWidth = 640,
 }) {
   if ((image.startsWith('http://') || image.startsWith('https://')) &&
       !_failedProductImageUrls.contains(image)) {
@@ -1591,6 +1598,7 @@ Widget _productImage(
       image,
       width: width,
       height: height,
+      cacheWidth: cacheWidth,
       fit: fit,
       gaplessPlayback: true,
       errorBuilder: (_, __, ___) {
@@ -1599,6 +1607,7 @@ Widget _productImage(
           'assets/images/product_placeholder.jpg',
           width: width,
           height: height,
+          cacheWidth: cacheWidth,
           fit: fit,
           gaplessPlayback: true,
         );
@@ -1611,6 +1620,7 @@ Widget _productImage(
         : image,
     width: width,
     height: height,
+    cacheWidth: cacheWidth,
     fit: fit,
     gaplessPlayback: true,
   );
@@ -1649,26 +1659,19 @@ class _ProductCardState extends State<_ProductCard> {
     return MouseRegion(
       onEnter: (_) => setState(() => _hovering = true),
       onExit: (_) => setState(() => _hovering = false),
-      child: AnimatedContainer(
-        duration: reduceMotion
-            ? Duration.zero
-            : const Duration(milliseconds: 150),
-        curve: Curves.easeOut,
-        decoration: BoxDecoration(
+      child: Card(
+        elevation: _hovering ? 3 : 0,
+        shadowColor: AppColors.text.withValues(alpha: 0.14),
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
           borderRadius: AppRadius.cardAll,
-          boxShadow: _hovering ? AppShadows.md : const [],
-        ),
-        child: Card(
-          clipBehavior: Clip.antiAlias,
-          shape: RoundedRectangleBorder(
-            borderRadius: AppRadius.cardAll,
-            side: BorderSide(
-              color: _hovering
-                  ? AppColors.accent.withValues(alpha: 0.35)
-                  : AppColors.line,
-            ),
+          side: BorderSide(
+            color: _hovering
+                ? AppColors.accent.withValues(alpha: 0.42)
+                : AppColors.line,
           ),
-          child: Column(
+        ),
+        child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Expanded(
@@ -1805,7 +1808,6 @@ class _ProductCardState extends State<_ProductCard> {
             ],
           ),
         ),
-      ),
     );
   }
 }
