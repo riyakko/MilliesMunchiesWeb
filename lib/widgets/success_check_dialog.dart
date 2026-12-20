@@ -8,12 +8,15 @@ import 'gradient_button.dart';
 /// Shows a celebratory "Order Confirmed" dialog featuring a Flutter port of
 /// transitions.dev's "Success check" animation (animated circle stroke draw +
 /// checkmark path draw with spring pop, instant under reduced motion).
-Future<void> showOrderSuccessDialog(
+///
+/// Returns `true` if the signed-in user chose to view their orders, or `false`
+/// if they chose to continue browsing (or dismissed the modal).
+Future<bool> showOrderSuccessDialog(
   BuildContext context, {
   required bool isAuthenticated,
   String? actionLabel,
-}) {
-  return showDialog<void>(
+}) async {
+  final result = await showDialog<bool>(
     context: context,
     barrierDismissible: true,
     builder: (dialogContext) => _OrderSuccessDialog(
@@ -22,6 +25,7 @@ Future<void> showOrderSuccessDialog(
           (isAuthenticated ? 'View My Orders' : 'Back to Menu'),
     ),
   );
+  return result ?? false;
 }
 
 class _OrderSuccessDialog extends StatelessWidget {
@@ -65,9 +69,24 @@ class _OrderSuccessDialog extends StatelessWidget {
                 const SizedBox(height: AppSpacing.xl),
                 GradientButton(
                   expand: true,
-                  onPressed: () => Navigator.of(dialogContext(context)).pop(),
+                  onPressed: () =>
+                      Navigator.of(context).pop(isAuthenticated),
                   child: Text(actionLabel),
                 ),
+                if (isAuthenticated) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.of(context).pop(false),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(44),
+                        shape: const StadiumBorder(),
+                      ),
+                      child: const Text('Continue Browsing'),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -75,8 +94,6 @@ class _OrderSuccessDialog extends StatelessWidget {
       ),
     );
   }
-
-  BuildContext dialogContext(BuildContext context) => context;
 }
 
 class SuccessCheckBadge extends StatefulWidget {

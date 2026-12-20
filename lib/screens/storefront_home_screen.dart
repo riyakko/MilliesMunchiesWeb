@@ -594,8 +594,11 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
         line: 'Order’s in. Now let me go back to sleep.',
         celebrate: true,
       );
-      await showOrderSuccessDialog(context, isAuthenticated: signedIn);
-      if (signedIn && mounted) {
+      final viewOrders = await showOrderSuccessDialog(
+        context,
+        isAuthenticated: signedIn,
+      );
+      if (signedIn && viewOrders && mounted) {
         context.go('/orders');
       }
     }

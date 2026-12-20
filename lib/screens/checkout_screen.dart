@@ -199,12 +199,12 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       );
       ref.read(cartControllerProvider.notifier).clear();
       if (mounted) {
-        await showOrderSuccessDialog(
+        final viewOrders = await showOrderSuccessDialog(
           context,
           isAuthenticated: auth.isAuthenticated,
         );
         if (mounted) {
-          context.go(auth.isAuthenticated ? '/orders' : '/');
+          context.go(auth.isAuthenticated && viewOrders ? '/orders' : '/');
         }
       }
     } catch (error) {
