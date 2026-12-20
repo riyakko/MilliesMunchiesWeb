@@ -63,8 +63,8 @@ class MillieCatOverlay extends StatefulWidget {
 
 class _MillieCatOverlayState extends State<MillieCatOverlay>
     with SingleTickerProviderStateMixin {
-  static const double _catWidth = 104;
-  static const double _catHeight = 104;
+  static const double _catWidth = 96;
+  static const double _catHeight = 96;
   static const double _walkSpeed = 62;
   static const double _zoomieSpeed = 155;
   static const double _gravity = 1400;
@@ -571,7 +571,7 @@ class _MillieSheetSprite extends StatelessWidget {
                       child: Image.asset(
                         'assets/images/millie_sprites.png',
                         fit: BoxFit.fill,
-                        filterQuality: FilterQuality.medium,
+                        filterQuality: FilterQuality.none,
                         gaplessPlayback: true,
                       ),
                     ),
