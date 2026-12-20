@@ -591,7 +591,7 @@ class _MillieSheetSprite extends StatelessWidget {
                       width: w * _cols,
                       height: h * _rows,
                       child: Image.asset(
-                        'assets/images/millie_sprites.png',
+                        'assets/images/millie_sprites_v2.png',
                         fit: BoxFit.fill,
                         filterQuality: FilterQuality.none,
                         gaplessPlayback: true,
