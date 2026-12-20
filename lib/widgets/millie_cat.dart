@@ -63,8 +63,8 @@ class MillieCatOverlay extends StatefulWidget {
 
 class _MillieCatOverlayState extends State<MillieCatOverlay>
     with SingleTickerProviderStateMixin {
-  static const double _catWidth = 84;
-  static const double _catHeight = 76;
+  static const double _catWidth = 96;
+  static const double _catHeight = 88;
   static const double _walkSpeed = 62;
   static const double _zoomieSpeed = 155;
   static const double _gravity = 1400;
