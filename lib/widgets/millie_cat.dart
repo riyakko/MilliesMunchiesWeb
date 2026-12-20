@@ -72,24 +72,24 @@ class _MillieCatOverlayState extends State<MillieCatOverlay>
   static const double _gravity = 1400;
 
   static const List<String> _petLines = [
-    'Hmph. I didn’t ask for pets… (don’t stop though.)',
-    'I-it’s not like I waited for you to visit the bakery or anything!',
-    'Stop staring at my fluff and buy some cookies already!',
-    '*purrs loudly* T-that wasn’t a purr! The oven is just humming!',
-    'You’re only allowed to pet me because you have good taste in treats.',
-    'Fine, one more pet. Strictly for quality control.',
+    'Don’t touch the fluff.',
+    'Excuse me. Did I say you could pet me?',
+    'Buy a cookie and leave me alone.',
+    'You woke me up for THIS?',
+    'Ugh. You’re still clicking on me.',
+    'One pet limit. You’re over quota.',
   ];
 
   static const List<String> _dropLines = [
-    'Hmph! Landed on all four paws. Don’t do that again… maybe.',
-    '*fluffs mane furiously* Completely undignified. Gently next time!',
-    'I wasn’t even scared! Put me down properly next time, b-baka.',
+    'Rude. Don’t pick me up again.',
+    '*glares* Completely uncalled for.',
+    'Put me down and go check out.',
   ];
 
   static const Map<_MilliePose, String> _idleQuips = {
-    _MilliePose.blep: 'W-what?! My tongue isn’t sticking out! Look away!',
-    _MilliePose.stretch: 'I’m stretching for myself, not to look cute for you.',
-    _MilliePose.sleep: '*mumbles in sleep* …not even tired… zZz…',
+    _MilliePose.blep: 'What are you staring at. Keep scrolling.',
+    _MilliePose.stretch: 'Out of my way. Stretching.',
+    _MilliePose.sleep: 'Do not disturb. zZz…',
   };
 
   final math.Random _rng = math.Random();
@@ -196,16 +196,16 @@ class _MillieCatOverlayState extends State<MillieCatOverlay>
     if (_petCount == 5 && !_crownUnlocked) {
       _crownUnlocked = true;
       _say(
-        'A golden crown? Hmph… well, it’s about time you recognized royalty.',
-        durationMs: 4200,
+        'A crown. Great. Now leave me to nap.',
+        durationMs: 4000,
       );
     } else if (_petCount % 4 == 0 && !MediaQuery.disableAnimationsOf(context)) {
       _zooming = true;
       _behavior = _MillieBehavior.walk;
       _stateTimer = 2.4;
       _say(
-        'I’m NOT excited! I’m just inspecting the floor at high speed!',
-        durationMs: 2800,
+        'Too many humans here. I’m outta here.',
+        durationMs: 2600,
       );
     } else {
       _say(_petLines[(_petCount - 1) % _petLines.length]);
@@ -218,7 +218,7 @@ class _MillieCatOverlayState extends State<MillieCatOverlay>
     _pose = _MilliePose.carried;
     _zooming = false;
     _vy = 0;
-    _say('H-hey! Unhand me!! You’re messing up my mane!', durationMs: 2800);
+    _say('Hey. Put me down. Right now.', durationMs: 2600);
     setState(() {});
   }
 

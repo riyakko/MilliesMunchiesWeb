@@ -228,11 +228,11 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
     _cartVersion.value++;
     if (change > 0 && _cartCount == 1) {
       _millieEvents.value = const MillieCatEvent(
-        line: 'Only ONE? Hmph… I guess it’s a start.',
+        line: 'Just one? Whatever.',
       );
     } else if (change > 0 && _cartCount == 3) {
       _millieEvents.value = const MillieCatEvent(
-        line: 'Okay fine, decent taste. Don’t let it go to your head.',
+        line: 'Finally, a real order. Took you long enough.',
       );
     }
   }
@@ -420,7 +420,7 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
     if (placedOrder == true && mounted) {
       final signedIn = ref.read(authControllerProvider).isAuthenticated;
       _millieEvents.value = const MillieCatEvent(
-        line: 'Order’s in! N-not that I care, I just want it baked right!',
+        line: 'Order’s in. Now let me go back to sleep.',
         celebrate: true,
       );
       await showOrderSuccessDialog(context, isAuthenticated: signedIn);
