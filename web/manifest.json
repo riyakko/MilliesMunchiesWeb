@@ -1,11 +1,11 @@
 {
-    "name": "millies_munchies",
-    "short_name": "millies_munchies",
+    "name": "Millie's Munchies",
+    "short_name": "Millie's",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#FEF4E4",
+    "theme_color": "#7A5341",
+    "description": "Small-batch cookies, cinnamon rolls, muffins, and cheesecakes — baked fresh to order.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
