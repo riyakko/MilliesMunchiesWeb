@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -116,6 +117,7 @@ class _MillieCatOverlayState extends State<MillieCatOverlay>
   Timer? _speechTimer;
   bool _showHeart = false;
   Timer? _heartTimer;
+  int? _carryPointer;
 
   double _viewportWidth = 800;
   double _viewportHeight = 800;
@@ -125,6 +127,7 @@ class _MillieCatOverlayState extends State<MillieCatOverlay>
     super.initState();
     _ticker = createTicker(_onTick);
     widget.eventNotifier.addListener(_onWorldEvent);
+    GestureBinding.instance.pointerRouter.addGlobalRoute(_onGlobalPointerEvent);
   }
 
   @override
@@ -146,11 +149,23 @@ class _MillieCatOverlayState extends State<MillieCatOverlay>
 
   @override
   void dispose() {
+    GestureBinding.instance.pointerRouter
+        .removeGlobalRoute(_onGlobalPointerEvent);
     widget.eventNotifier.removeListener(_onWorldEvent);
     _speechTimer?.cancel();
     _heartTimer?.cancel();
     _ticker.dispose();
     super.dispose();
+  }
+
+  void _onGlobalPointerEvent(PointerEvent event) {
+    if (_behavior != _MillieBehavior.carried) return;
+    if (event is PointerUpEvent || event is PointerCancelEvent) {
+      if (_carryPointer == null || event.pointer == _carryPointer) {
+        _carryPointer = null;
+        _onDragEnd(DragEndDetails());
+      }
+    }
   }
 
   double get _maxX =>
@@ -235,6 +250,7 @@ class _MillieCatOverlayState extends State<MillieCatOverlay>
   }
 
   void _onDragEnd(DragEndDetails details) {
+    _carryPointer = null;
     if (_behavior != _MillieBehavior.carried) return;
     if (_yFromBottom <= 14) {
       _yFromBottom = 10;
@@ -434,26 +450,41 @@ class _MillieCatOverlayState extends State<MillieCatOverlay>
                   Semantics(
                     button: true,
                     label: 'Pet Millie the bakery cat',
-                    child: GestureDetector(
-                      onTap: _pet,
-                      onPanStart: _onDragStart,
-                      onPanUpdate: _onDragUpdate,
-                      onPanEnd: _onDragEnd,
-                      onPanCancel: () => _onDragEnd(DragEndDetails()),
-                      child: SizedBox(
-                        width: _catWidth,
-                        height: _catHeight,
-                        child: Transform(
-                          alignment: Alignment.center,
-                          transform: Matrix4.diagonal3Values(
-                            (-_facing).toDouble(),
-                            1.0,
-                            1.0,
-                          ),
-                          child: _MillieSheetSprite(
-                            pose: _pose,
-                            zooming: _zooming,
-                            showCrown: _crownUnlocked,
+                    child: Listener(
+                      onPointerDown: (e) => _carryPointer = e.pointer,
+                      onPointerUp: (_) {
+                        if (_behavior == _MillieBehavior.carried) {
+                          _onDragEnd(DragEndDetails());
+                        }
+                        _carryPointer = null;
+                      },
+                      onPointerCancel: (_) {
+                        if (_behavior == _MillieBehavior.carried) {
+                          _onDragEnd(DragEndDetails());
+                        }
+                        _carryPointer = null;
+                      },
+                      child: GestureDetector(
+                        onTap: _pet,
+                        onPanStart: _onDragStart,
+                        onPanUpdate: _onDragUpdate,
+                        onPanEnd: _onDragEnd,
+                        onPanCancel: () => _onDragEnd(DragEndDetails()),
+                        child: SizedBox(
+                          width: _catWidth,
+                          height: _catHeight,
+                          child: Transform(
+                            alignment: Alignment.center,
+                            transform: Matrix4.diagonal3Values(
+                              (-_facing).toDouble(),
+                              1.0,
+                              1.0,
+                            ),
+                            child: _MillieSheetSprite(
+                              pose: _pose,
+                              zooming: _zooming,
+                              showCrown: _crownUnlocked,
+                            ),
                           ),
                         ),
                       ),
@@ -569,11 +600,12 @@ class _MillieSheetSprite extends StatelessWidget {
         final w = constraints.maxWidth;
         final h = constraints.maxHeight;
         final (crownLeft, crownTop) = switch (pose) {
-          _MilliePose.walk1 || _MilliePose.walk3 => (w * 0.25, h * 0.04),
-          _MilliePose.walk2 || _MilliePose.walk4 => (w * 0.25, h * 0.00),
-          _MilliePose.stretch => (w * 0.20, h * 0.36),
-          _MilliePose.sleep || _MilliePose.sleep2 => (w * 0.20, h * 0.34),
-          _ => (w * 0.29, h * 0.04),
+          _MilliePose.walk1 || _MilliePose.walk3 => (w * 0.22, h * 0.05),
+          _MilliePose.walk2 || _MilliePose.walk4 => (w * 0.22, h * 0.02),
+          _MilliePose.carried => (w * 0.25, h * 0.02),
+          _MilliePose.stretch => (w * 0.21, h * 0.34),
+          _MilliePose.sleep || _MilliePose.sleep2 => (w * 0.21, h * 0.34),
+          _ => (w * 0.25, h * 0.05),
         };
 
         return Stack(
