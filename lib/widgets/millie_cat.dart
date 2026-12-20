@@ -63,8 +63,8 @@ class MillieCatOverlay extends StatefulWidget {
 
 class _MillieCatOverlayState extends State<MillieCatOverlay>
     with SingleTickerProviderStateMixin {
-  static const double _catWidth = 96;
-  static const double _catHeight = 96;
+  static const double _catWidth = 104;
+  static const double _catHeight = 104;
   static const double _walkSpeed = 62;
   static const double _zoomieSpeed = 155;
   static const double _gravity = 1400;
@@ -436,6 +436,7 @@ class _MillieCatOverlayState extends State<MillieCatOverlay>
                           ),
                           child: _MillieSheetSprite(
                             pose: _pose,
+                            zooming: _zooming,
                             showCrown: _crownUnlocked,
                           ),
                         ),
@@ -508,39 +509,44 @@ class _MillieCatOverlayState extends State<MillieCatOverlay>
   }
 }
 
-/// Renders a single 104x104 cell from the 5x5 transparent cream-recolored
-/// Millie sprite sheet (`assets/images/millie_sprites.png`) with crisp
-/// nearest-neighbor pixel scaling and an optional unlockable golden crown.
+/// Renders a single 192x192 cell from the 4x3 bespoke transparent cream Persian
+/// Millie sprite sheet (`assets/images/millie_sprites.png`) with crisp scaling
+/// and an optional unlockable golden crown.
 class _MillieSheetSprite extends StatelessWidget {
   const _MillieSheetSprite({
     required this.pose,
+    required this.zooming,
     required this.showCrown,
   });
 
   final _MilliePose pose;
+  final bool zooming;
   final bool showCrown;
 
-  static const int _gridSize = 5;
+  static const int _cols = 4;
+  static const int _rows = 3;
 
-  // (col, row) inside the 5x5 assets/images/millie_sprites.png sheet.
-  // All sprites naturally face LEFT; parent Transform mirrors them when right.
+  // (col, row) inside the 4x3 assets/images/millie_sprites.png sheet.
+  // All 12 sprites naturally face LEFT; parent Transform mirrors them when right.
   static const Map<_MilliePose, (int, int)> _cells = {
-    _MilliePose.sit: (3, 1),
-    _MilliePose.sit2: (0, 3),
-    _MilliePose.blink: (1, 2),
-    _MilliePose.blep: (3, 3),
-    _MilliePose.happy: (1, 3),
-    _MilliePose.walk1: (1, 0),
-    _MilliePose.walk2: (2, 0),
-    _MilliePose.sleep: (2, 2),
-    _MilliePose.sleep2: (0, 2),
-    _MilliePose.carried: (2, 3),
-    _MilliePose.stretch: (3, 0),
+    _MilliePose.sit: (0, 0),
+    _MilliePose.sit2: (2, 2),
+    _MilliePose.blink: (1, 0),
+    _MilliePose.blep: (2, 0),
+    _MilliePose.happy: (3, 0),
+    _MilliePose.walk1: (0, 1),
+    _MilliePose.walk2: (1, 1),
+    _MilliePose.stretch: (2, 1),
+    _MilliePose.carried: (3, 1),
+    _MilliePose.sleep: (0, 2),
+    _MilliePose.sleep2: (1, 2),
   };
 
   @override
   Widget build(BuildContext context) {
-    final (col, row) = _cells[pose] ?? (3, 1);
+    final (col, row) = (zooming && pose == _MilliePose.walk2)
+        ? (3, 2)
+        : (_cells[pose] ?? (0, 0));
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -560,12 +566,12 @@ class _MillieSheetSprite extends StatelessWidget {
                     Positioned(
                       left: -col * w,
                       top: -row * h,
-                      width: w * _gridSize,
-                      height: h * _gridSize,
+                      width: w * _cols,
+                      height: h * _rows,
                       child: Image.asset(
                         'assets/images/millie_sprites.png',
                         fit: BoxFit.fill,
-                        filterQuality: FilterQuality.none,
+                        filterQuality: FilterQuality.medium,
                         gaplessPlayback: true,
                       ),
                     ),
@@ -575,10 +581,10 @@ class _MillieSheetSprite extends StatelessWidget {
             ),
             if (showCrown)
               Positioned(
-                left: isSleep ? w * 0.24 : w * 0.30,
-                top: isSleep ? h * 0.42 : h * 0.10,
-                width: 20,
-                height: 12,
+                left: isSleep ? w * 0.20 : w * 0.26,
+                top: isSleep ? h * 0.36 : h * 0.08,
+                width: 22,
+                height: 13,
                 child: const CustomPaint(painter: _PixelCrownPainter()),
               ),
           ],
