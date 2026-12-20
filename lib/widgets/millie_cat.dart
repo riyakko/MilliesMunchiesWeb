@@ -63,8 +63,8 @@ class MillieCatOverlay extends StatefulWidget {
 
 class _MillieCatOverlayState extends State<MillieCatOverlay>
     with SingleTickerProviderStateMixin {
-  static const double _catWidth = 96;
-  static const double _catHeight = 96;
+  static const double _catWidth = 108;
+  static const double _catHeight = 108;
   static const double _walkSpeed = 62;
   static const double _zoomieSpeed = 155;
   static const double _gravity = 1400;
@@ -552,7 +552,15 @@ class _MillieSheetSprite extends StatelessWidget {
       builder: (context, constraints) {
         final w = constraints.maxWidth;
         final h = constraints.maxHeight;
-        final isSleep = pose == _MilliePose.sleep || pose == _MilliePose.sleep2;
+        final (crownLeft, crownTop) = switch (pose) {
+          _MilliePose.walk1 || _MilliePose.walk2 => (w * 0.15, h * 0.27),
+          _MilliePose.stretch => (w * 0.27, h * 0.36),
+          _MilliePose.carried => (w * 0.35, h * 0.06),
+          _MilliePose.sleep || _MilliePose.sleep2 => (w * 0.20, h * 0.44),
+          _MilliePose.sit2 => (w * 0.22, h * 0.29),
+          _MilliePose.happy => (w * 0.42, h * 0.12),
+          _ => (w * 0.25, h * 0.09),
+        };
 
         return Stack(
           clipBehavior: Clip.none,
@@ -581,10 +589,10 @@ class _MillieSheetSprite extends StatelessWidget {
             ),
             if (showCrown)
               Positioned(
-                left: isSleep ? w * 0.20 : w * 0.26,
-                top: isSleep ? h * 0.36 : h * 0.08,
-                width: 22,
-                height: 13,
+                left: crownLeft,
+                top: crownTop,
+                width: 20,
+                height: 12,
                 child: const CustomPaint(painter: _PixelCrownPainter()),
               ),
           ],
