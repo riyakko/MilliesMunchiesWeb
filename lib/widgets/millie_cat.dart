@@ -510,20 +510,17 @@ class _MillieCatOverlayState extends State<MillieCatOverlay>
   }
 }
 
-// Fluffy cream Persian pixel sprites (24x22) modeled after Millie's sunlit
-// cream coat, plush mane, pink ears, and tsundere honey-amber eyes with
-// crisp white catchlights and warm-cocoa outline.
+// Fluffy cream Persian pixel sprites (24x22) in a clean, classic minimalist
+// style matching Millie's sunlit cream coat, plush mane, pink ears, and
+// shiny 2x2 bead eyes with warm-cocoa outline.
 // O = warm cocoa outline (#4A3222)
-// R = subtle warm-caramel upper lash (#8A5E3E)
 // C = warm cream-peach Persian coat (#EBCAA4)
 // L = bright sunlit fluffy mane, cheeks & paws (#FFF4E4)
 // S = toasted-ginger tabby & tail shading (#C99B6D)
 // E = soft sunlit rose-peach inner ear (#EDACA0)
-// Y = warm golden-amber iris (#F5C24C)
-// A = deeper honey-amber iris rim (#DC9828)
-// K = deep espresso pupil & closed lashes (#261710)
-// W = crisp white eye catchlight (#FFFFFF)
-// P = cute dusty-rose nose / blep / blush (#E57A86)
+// K = deep espresso eyes & closed lashes (#261710)
+// W = crisp white eye sparkle (#FFFFFF)
+// P = cute dusty-rose nose / blep / blush (#E88A92)
 // G = unlockable golden crown (#F5A623)
 const Map<_MilliePose, List<String>> _kMillieSprites = {
   _MilliePose.sit: [
@@ -533,11 +530,11 @@ const Map<_MilliePose, List<String>> _kMillieSprites = {
     '.....OEEO......OEEO.....',
     '.....OECCOOOOOOCCEO.....',
     '....OCCCSCCCCCCCSCCO....',
-    '....OCCRRRCCCCRRRCCO....',
-    '....OCCWKYCCCCWKYCCO....',
-    '....OLCKKYCCCCKKYCLO....',
-    '.....OLAYACPPAYACLO.....',
-    '..OOO.OLCCCCCCCCCO......',
+    '....OCCCCCCCCCCCCCCO....',
+    '....OCCCWKCCCCWKCCCO....',
+    '....OLCCKKCCCCKKCCLO....',
+    '.....OLCCCPPPCCCLCO.....',
+    '..OOO.OLCCCCCCCCLO......',
     '.OCCCO.OLLLLLLLLLLO.....',
     '.OCLCCOLLLLLLLLLLCCO....',
     '.OCSCCOLLLLLLLLLLCCO....',
@@ -557,11 +554,11 @@ const Map<_MilliePose, List<String>> _kMillieSprites = {
     '.....OEEO......OEEO.....',
     '.....OECCOOOOOOCCEO.....',
     '....OCCCSCCCCCCCSCCO....',
-    '....OCCRRRCCCCRRRCCO....',
-    '....OCCWKYCCCCWKYCCO....',
-    '....OLCKKYCCCCKKYCLO....',
-    '.OOO.OLAYACPPAYACLO.....',
-    'OCCCO.OLCCCCCCCCCO......',
+    '....OCCCCCCCCCCCCCCO....',
+    '....OCCCWKCCCCWKCCCO....',
+    '....OLCCKKCCCCKKCCLO....',
+    '.OOO.OLCCCPPPCCCLCO.....',
+    'OCCCO.OLCCCCCCCCLO......',
     'OCLCCO.OLLLLLLLLLLO.....',
     '.OCSCCOLLLLLLLLLLCCO....',
     '..OCCCO.LLLLLLLLLCCO....',
@@ -583,9 +580,9 @@ const Map<_MilliePose, List<String>> _kMillieSprites = {
     '....OCCCSCCCCCCCSCCO....',
     '....OCCCCCCCCCCCCCCO....',
     '....OCCCCCCCCCCCCCCO....',
-    '....OLCKKKCCCCKKKCLO....',
-    '.....OLCCCCPPCCCCLO.....',
-    '..OOO.OLCCCCCCCCCO......',
+    '....OLCCKKCCCCKKCCLO....',
+    '.....OLCCCPPPCCCLCO.....',
+    '..OOO.OLCCCCCCCCLO......',
     '.OCCCO.OLLLLLLLLLLO.....',
     '.OCLCCOLLLLLLLLLLCCO....',
     '.OCSCCOLLLLLLLLLLCCO....',
@@ -605,11 +602,11 @@ const Map<_MilliePose, List<String>> _kMillieSprites = {
     '.....OEEO......OEEO.....',
     '.....OECCOOOOOOCCEO.....',
     '....OCCCSCCCCCCCSCCO....',
-    '....OCCRRRCCCCRRRCCO....',
-    '....OCCWKYCCCCWKYCCO....',
-    '....OLCKKYCCCCKKYCLO....',
-    '.....OLAYACPPAYACLO.....',
-    '..OOO.OLCCCPPCCCCO......',
+    '....OCCCCCCCCCCCCCCO....',
+    '....OCCCWKCCCCWKCCCO....',
+    '....OLCCKKCCCCKKCCLO....',
+    '.....OLCCCPPPCCCLCO.....',
+    '..OOO.OLCCCPPCCCLO......',
     '.OCCCO.OLLLLPPLLLLO.....',
     '.OCLCCOLLLLLLPLLLCCO....',
     '.OCSCCOLLLLLLLLLLCCO....',
@@ -632,8 +629,8 @@ const Map<_MilliePose, List<String>> _kMillieSprites = {
     '....OCCCCCCCCCCCCCCO....',
     '....OCCCCKCCCCKCCCCO....',
     '....OLCCKCKCCKCKCCLO....',
-    '.....OLCPCCPPCCCPCO.....',
-    '..OOO.OLCCCCCCCCCO......',
+    '.....OLPCCCPPCCCPCO.....',
+    '..OOO.OLCCCCCCCCLO......',
     '.OCCCO.OLLLLLLLLLLO.....',
     '.OCLCCOLLLLLLLLLLCCO....',
     '.OCSCCOLLLLLLLLLLCCO....',
@@ -653,11 +650,11 @@ const Map<_MilliePose, List<String>> _kMillieSprites = {
     '......OEEO......OEEO....',
     '......OECCOOOOOOCCEO....',
     '.....OCCCSCCCCCCCSCCO...',
-    '.....OCCRRRCCCCRRRCCO...',
-    '..OO.OCCWKYCCCCWKYCCO...',
-    '.OCCOOLCKKYCCCCKKYCLO...',
-    '.OCLCO.OLAYACPPAYACLO...',
-    '.OCSCCOOLLCCCCCCCCCO....',
+    '.....OCCCCCCCCCCCCCCO...',
+    '..OO.OCCCWKCCCCWKCCCO...',
+    '.OCCOOLCCKKCCCCKKCCLO...',
+    '.OCLCO.OLCCPPCCCLCLO....',
+    '.OCSCCOOLLCCCCCCCCO.....',
     '..OCCCCCOLLLLLLLLLLO....',
     '...OCCCCCCLLLLLLLCCO....',
     '....OCCCCCCCCCCCCCO.....',
@@ -678,10 +675,10 @@ const Map<_MilliePose, List<String>> _kMillieSprites = {
     '......OEEO......OEEO....',
     '......OECCOOOOOOCCEO....',
     '.....OCCCSCCCCCCCSCCO...',
-    '.OO..OCCRRRCCCCRRRCCO...',
-    'OCCO.OCCWKYCCCCWKYCCO...',
-    'OCLCOOLCKKYCCCCKKYCLO...',
-    '.OCSCCOOLAYACPPAYACLO...',
+    '.OO..OCCCCCCCCCCCCCCO...',
+    'OCCO.OCCCWKCCCCWKCCCO...',
+    'OCLCOOLCCKKCCCCKKCCLO...',
+    '.OCSCCOOLCCPPCCCLCLO....',
     '..OCCCCOOLLCCCCCCCCO....',
     '...OCCCCCOLLLLLLLLCO....',
     '....OCCCCCCLLLLLLCCO....',
@@ -749,10 +746,10 @@ const Map<_MilliePose, List<String>> _kMillieSprites = {
     '.....OEEO......OEEO.....',
     '.....OECCOOOOOOCCEO.....',
     '....OCCCSCCCCCCCSCCO....',
-    '....OCCRRRCCCCRRRCCO....',
-    '....OCCWKYCCCCWKYCCO....',
-    '....OLCKKYCCCCKKYCLO....',
-    '.....OLAYACPPAYACLO.....',
+    '....OCCCCCCCCCCCCCCO....',
+    '....OCCCWKCCCCWKCCCO....',
+    '....OLCCKKCCCCKKCCLO....',
+    '.....OLCCCPPPCCCLCO.....',
     '......OLCCCCCCCCLO......',
     '.....OOLLLLLLLLLLOO.....',
     '....OCCLLLLLLLLLLCCO....',
@@ -803,16 +800,13 @@ class _MillieSpritePainter extends CustomPainter {
 
   static const Map<String, Color> _palette = {
     'O': Color(0xFF4A3222),
-    'R': Color(0xFF8A5E3E),
     'C': Color(0xFFEBCAA4),
     'L': Color(0xFFFFF4E4),
     'S': Color(0xFFC99B6D),
     'E': Color(0xFFEDACA0),
-    'Y': Color(0xFFF5C24C),
-    'A': Color(0xFFDC9828),
     'K': Color(0xFF261710),
     'W': Color(0xFFFFFFFF),
-    'P': Color(0xFFE57A86),
+    'P': Color(0xFFE88A92),
     'G': Color(0xFFF5A623),
   };
 
