@@ -264,18 +264,20 @@ class _MillieCatOverlayState extends State<MillieCatOverlay>
       dirty = true;
     }
 
-    if (_behavior == _MillieBehavior.falling) {
+    if (_behavior == _MillieBehavior.falling || _yFromBottom > 10) {
       _vy += _gravity * dt;
       _yFromBottom -= _vy * dt;
       if (_yFromBottom <= 10) {
         _yFromBottom = 10;
         _vy = 0;
-        _behavior = _MillieBehavior.sit;
-        _pose = _MilliePose.sit;
-        _stateTimer = 1.8;
+        if (_behavior == _MillieBehavior.falling) {
+          _behavior = _MillieBehavior.sit;
+          _pose = _MilliePose.sit;
+          _stateTimer = 1.8;
+        }
       }
       if (mounted) setState(() {});
-      return;
+      if (_behavior == _MillieBehavior.falling) return;
     }
 
     _stateTimer -= dt;
@@ -424,6 +426,7 @@ class _MillieCatOverlayState extends State<MillieCatOverlay>
                       onPanStart: _onDragStart,
                       onPanUpdate: _onDragUpdate,
                       onPanEnd: _onDragEnd,
+                      onPanCancel: () => _onDragEnd(DragEndDetails()),
                       child: SizedBox(
                         width: _catWidth,
                         height: _catHeight,
