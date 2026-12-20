@@ -48,6 +48,7 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
 
   String _selectedCategory = 'All Treats';
   String _activeSection = 'Home';
+  int _currentPage = 1;
   bool _searchOpen = false;
   String _searchQuery = '';
   bool _remoteMenuEnabled = false;
@@ -247,12 +248,23 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
     setState(() => _searchOpen = !_searchOpen);
     if (!_searchOpen) {
       _searchController.clear();
-      setState(() => _searchQuery = '');
+      setState(() {
+        _searchQuery = '';
+        _currentPage = 1;
+      });
     }
   }
 
   void _updateSearchQuery(String value) {
-    setState(() => _searchQuery = value);
+    setState(() {
+      _searchQuery = value;
+      _currentPage = 1;
+    });
+  }
+
+  void _goToMenuPage(int page) {
+    setState(() => _currentPage = page);
+    _scrollTo(_menuKey, section: 'Menu');
   }
 
   void _openCart() {
@@ -455,40 +467,37 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
           : null,
       appBar: AppBar(
         titleSpacing: showWideNavigation ? 20 : 0,
-        title: Row(
-          children: [
-            Semantics(
-              button: true,
-              label: "Millie's Munchies home",
-              child: InkWell(
-                onTap: _scrollToTop,
-                borderRadius: AppRadius.inputAll,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 4,
-                    vertical: 4,
-                  ),
-                  child: Image.asset(
-                    'assets/images/logo.png',
-                    height: 42,
-                    fit: BoxFit.contain,
+        flexibleSpace: showWideNavigation
+            ? SafeArea(
+                child: Center(
+                  child: _NavigationLinks(
+                    onHome: _scrollToTop,
+                    onMenu: () => _scrollTo(_menuKey, section: 'Menu'),
+                    onBox: () => _scrollTo(_boxKey, section: 'Bakery Box'),
+                    onStory: () => _scrollTo(_storyKey, section: 'Our Story'),
+                    activeSection: _activeSection,
                   ),
                 ),
+              )
+            : null,
+        title: Semantics(
+          button: true,
+          label: "Millie's Munchies home",
+          child: InkWell(
+            onTap: _scrollToTop,
+            borderRadius: AppRadius.inputAll,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 4,
+                vertical: 4,
+              ),
+              child: Image.asset(
+                'assets/images/logo.png',
+                height: 42,
+                fit: BoxFit.contain,
               ),
             ),
-            if (showWideNavigation) ...[
-              const SizedBox(width: 12),
-              Expanded(
-                child: _NavigationLinks(
-                  onHome: _scrollToTop,
-                  onMenu: () => _scrollTo(_menuKey, section: 'Menu'),
-                  onBox: () => _scrollTo(_boxKey, section: 'Bakery Box'),
-                  onStory: () => _scrollTo(_storyKey, section: 'Our Story'),
-                  activeSection: _activeSection,
-                ),
-              ),
-            ],
-          ],
+          ),
         ),
         actions: [
           if (width >= 768)
@@ -910,6 +919,17 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
                 : width > 390
                     ? 2
                     : 1;
+    final pageSize = width >= 768 ? 8 : 6;
+    final allVisible = _visibleProducts;
+    final totalCount = allVisible.length;
+    final totalPages = math.max(1, (totalCount / pageSize).ceil());
+    final safePage = _currentPage.clamp(1, totalPages);
+    final startIndex = (safePage - 1) * pageSize;
+    final endIndex = math.min(startIndex + pageSize, totalCount);
+    final pageProducts = totalCount == 0
+        ? const <_StoreProduct>[]
+        : allVisible.sublist(startIndex, endIndex);
+
     return Container(
       key: _menuKey,
       padding: const EdgeInsets.only(bottom: AppSpacing.section),
@@ -933,8 +953,10 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
                     label: category,
                     icon: _categoryIcon(category),
                     selected: _selectedCategory == category,
-                    onSelect: () =>
-                        setState(() => _selectedCategory = category),
+                    onSelect: () => setState(() {
+                      _selectedCategory = category;
+                      _currentPage = 1;
+                    }),
                   ),
               ],
             ),
@@ -944,7 +966,7 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
             isLoading: _menuLoading,
             skeleton: MenuSkeletonGrid(
               columns: columns,
-              itemCount: columns * 2,
+              itemCount: pageSize,
               cardExtent: width < 600 ? 325 : 395,
             ),
             child: _menuError != null
@@ -961,7 +983,7 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
                       ],
                     ),
                   )
-                : _visibleProducts.isEmpty
+                : totalCount == 0
                     ? Padding(
                         padding: const EdgeInsets.symmetric(
                           vertical: AppSpacing.xxl,
@@ -974,33 +996,53 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
                           textAlign: TextAlign.center,
                         ),
                       )
-                    : GridView.builder(
-                        key: ValueKey('menu-$_selectedCategory-$_searchQuery'),
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        itemCount: _visibleProducts.length,
-                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: columns,
-                          crossAxisSpacing:
-                              width < 600 ? AppSpacing.sm : AppSpacing.lg,
-                          mainAxisSpacing:
-                              width < 600 ? AppSpacing.sm : AppSpacing.lg,
-                          mainAxisExtent: width < 600 ? 325 : 395,
-                        ),
-                        itemBuilder: (context, index) {
-                          final product = _visibleProducts[index];
-                          return RepaintBoundary(
-                            child: ValueListenableBuilder<int>(
-                              valueListenable: _cartVersion,
-                              builder: (context, _, __) => _ProductCard(
-                                product: product,
-                                quantity: _cart[product.id] ?? 0,
-                                onAdd: () => _changeQuantity(product.id, 1),
-                                onRemove: () => _changeQuantity(product.id, -1),
-                              ),
+                    : Column(
+                        children: [
+                          GridView.builder(
+                            key: ValueKey(
+                              'menu-$_selectedCategory-$_searchQuery-p$safePage',
                             ),
-                          );
-                        },
+                            shrinkWrap: true,
+                            physics: const NeverScrollableScrollPhysics(),
+                            itemCount: pageProducts.length,
+                            gridDelegate:
+                                SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: columns,
+                              crossAxisSpacing:
+                                  width < 600 ? AppSpacing.sm : AppSpacing.lg,
+                              mainAxisSpacing:
+                                  width < 600 ? AppSpacing.sm : AppSpacing.lg,
+                              mainAxisExtent: width < 600 ? 325 : 395,
+                            ),
+                            itemBuilder: (context, index) {
+                              final product = pageProducts[index];
+                              return RepaintBoundary(
+                                child: ValueListenableBuilder<int>(
+                                  valueListenable: _cartVersion,
+                                  builder: (context, _, __) => _ProductCard(
+                                    product: product,
+                                    quantity: _cart[product.id] ?? 0,
+                                    onAdd: () =>
+                                        _changeQuantity(product.id, 1),
+                                    onRemove: () =>
+                                        _changeQuantity(product.id, -1),
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                          if (totalPages > 1) ...[
+                            const SizedBox(height: AppSpacing.xl),
+                            _MenuPaginationBar(
+                              currentPage: safePage,
+                              totalPages: totalPages,
+                              startItem: startIndex + 1,
+                              endItem: endIndex,
+                              totalItems: totalCount,
+                              onPageChanged: _goToMenuPage,
+                            ),
+                          ],
+                        ],
                       ),
           ),
         ],
@@ -2693,6 +2735,198 @@ class _StaggeredEntranceState extends State<_StaggeredEntrance>
       child: SlideTransition(
         position: _slide,
         child: widget.child,
+      ),
+    );
+  }
+}
+
+class _MenuPaginationBar extends StatelessWidget {
+  const _MenuPaginationBar({
+    required this.currentPage,
+    required this.totalPages,
+    required this.startItem,
+    required this.endItem,
+    required this.totalItems,
+    required this.onPageChanged,
+  });
+
+  final int currentPage;
+  final int totalPages;
+  final int startItem;
+  final int endItem;
+  final int totalItems;
+  final ValueChanged<int> onPageChanged;
+
+  List<int?> _pageTokens() {
+    if (totalPages <= 7) {
+      return List<int?>.generate(totalPages, (i) => i + 1);
+    }
+    final tokens = <int?>[1];
+    if (currentPage > 3) tokens.add(null);
+    final windowStart = math.max(2, currentPage - 1);
+    final windowEnd = math.min(totalPages - 1, currentPage + 1);
+    for (var p = windowStart; p <= windowEnd; p++) {
+      tokens.add(p);
+    }
+    if (currentPage < totalPages - 2) tokens.add(null);
+    tokens.add(totalPages);
+    return tokens;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = _pageTokens();
+    final canPrev = currentPage > 1;
+    final canNext = currentPage < totalPages;
+
+    return Semantics(
+      container: true,
+      label: 'Menu pagination, page $currentPage of $totalPages',
+      child: Column(
+        children: [
+          Text(
+            'Showing $startItem–$endItem of $totalItems treats',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: AppColors.muted,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Wrap(
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              _PaginationIconButton(
+                tooltip: 'Previous page',
+                icon: Icons.chevron_left_rounded,
+                onPressed: canPrev ? () => onPageChanged(currentPage - 1) : null,
+              ),
+              for (final token in tokens)
+                if (token == null)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Text(
+                      '…',
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            color: AppColors.muted,
+                          ),
+                    ),
+                  )
+                else
+                  _PaginationNumberButton(
+                    page: token,
+                    selected: token == currentPage,
+                    onPressed: () => onPageChanged(token),
+                  ),
+              _PaginationIconButton(
+                tooltip: 'Next page',
+                icon: Icons.chevron_right_rounded,
+                onPressed: canNext ? () => onPageChanged(currentPage + 1) : null,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PaginationIconButton extends StatelessWidget {
+  const _PaginationIconButton({
+    required this.tooltip,
+    required this.icon,
+    required this.onPressed,
+  });
+
+  final String tooltip;
+  final IconData icon;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onPressed != null;
+    return Tooltip(
+      message: tooltip,
+      child: Semantics(
+        button: true,
+        enabled: enabled,
+        label: tooltip,
+        child: Material(
+          color: AppColors.card,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(999),
+            side: BorderSide(
+              color: AppColors.accent.withValues(alpha: enabled ? 0.28 : 0.12),
+            ),
+          ),
+          child: InkWell(
+            onTap: onPressed,
+            customBorder: const CircleBorder(),
+            child: SizedBox(
+              width: 44,
+              height: 44,
+              child: Icon(
+                icon,
+                size: 20,
+                color: enabled
+                    ? AppColors.text
+                    : AppColors.muted.withValues(alpha: 0.45),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PaginationNumberButton extends StatelessWidget {
+  const _PaginationNumberButton({
+    required this.page,
+    required this.selected,
+    required this.onPressed,
+  });
+
+  final int page;
+  final bool selected;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: 'Page $page',
+      child: Material(
+        color: selected ? AppColors.accent : AppColors.card,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(999),
+          side: BorderSide(
+            color: selected
+                ? AppColors.accent
+                : AppColors.accent.withValues(alpha: 0.28),
+          ),
+        ),
+        child: InkWell(
+          onTap: selected ? null : onPressed,
+          customBorder: const CircleBorder(),
+          child: SizedBox(
+            width: 44,
+            height: 44,
+            child: Center(
+              child: Text(
+                '$page',
+                style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                      color: selected ? Colors.white : AppColors.text,
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
