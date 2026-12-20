@@ -43,9 +43,8 @@ void main() {
           findsOneWidget,
         );
 
-        await tester.tap(
-          find.descendant(of: productCard, matching: find.text('+ Add')),
-        );
+        // Add right inside the Product Detail Modal and confirm it stays open.
+        await tester.tap(find.text('+ Add').last);
         await tester.pumpAndSettle();
         expect(
           find.text('Ingredients not listed'),

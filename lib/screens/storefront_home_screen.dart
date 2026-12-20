@@ -314,6 +314,54 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
     _scrollTo(_menuKey, section: 'Menu');
   }
 
+  void _openProductDetail(_StoreProduct product) {
+    final width = MediaQuery.sizeOf(context).width;
+    Widget buildContent() => _ProductDetailModal(
+          product: product,
+          cartVersion: _cartVersion,
+          favoritesVersion: _favoritesVersion,
+          quantityOf: () => _cart[product.id] ?? 0,
+          isFavoriteOf: () => _favorites.contains(product.id),
+          onToggleFavorite: () => _toggleFavorite(product.id),
+          onAdd: () => _changeQuantity(product.id, 1),
+          onRemove: () => _changeQuantity(product.id, -1),
+        );
+
+    if (width >= 768) {
+      showDialog<void>(
+        context: context,
+        builder: (_) => Dialog(
+          backgroundColor: AppColors.card,
+          surfaceTintColor: Colors.transparent,
+          insetPadding: const EdgeInsets.all(AppSpacing.xl),
+          shape: const RoundedRectangleBorder(
+            borderRadius: AppRadius.modalAll,
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 840, maxHeight: 620),
+            child: buildContent(),
+          ),
+        ),
+      );
+    } else {
+      showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        backgroundColor: AppColors.card,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        builder: (_) => FractionallySizedBox(
+          heightFactor: 0.88,
+          child: buildContent(),
+        ),
+      );
+    }
+  }
+
   void _openCart() {
     showModalBottomSheet<void>(
       context: context,
@@ -1136,6 +1184,8 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
                                           _changeQuantity(product.id, 1),
                                       onRemove: () =>
                                           _changeQuantity(product.id, -1),
+                                      onOpenDetail: () =>
+                                          _openProductDetail(product),
                                     ),
                                   ),
                                 ),
@@ -1485,7 +1535,7 @@ Widget _productImage(
   );
 }
 
-class _ProductCard extends ConsumerStatefulWidget {
+class _ProductCard extends StatefulWidget {
   const _ProductCard({
     required this.product,
     required this.quantity,
@@ -1493,6 +1543,7 @@ class _ProductCard extends ConsumerStatefulWidget {
     required this.onToggleFavorite,
     required this.onAdd,
     required this.onRemove,
+    required this.onOpenDetail,
   });
 
   final _StoreProduct product;
@@ -1501,16 +1552,216 @@ class _ProductCard extends ConsumerStatefulWidget {
   final VoidCallback onToggleFavorite;
   final VoidCallback onAdd;
   final VoidCallback onRemove;
+  final VoidCallback onOpenDetail;
 
   @override
-  ConsumerState<_ProductCard> createState() => _ProductCardState();
+  State<_ProductCard> createState() => _ProductCardState();
 }
 
-class _ProductCardState extends ConsumerState<_ProductCard> {
-  final _reviewComment = TextEditingController();
+class _ProductCardState extends State<_ProductCard> {
   bool _hovering = false;
-  bool _expanded = false;
-  bool _reviewsLoaded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final product = widget.product;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovering = true),
+      onExit: (_) => setState(() => _hovering = false),
+      child: AnimatedContainer(
+        duration: reduceMotion
+            ? Duration.zero
+            : const Duration(milliseconds: 150),
+        curve: Curves.easeOut,
+        decoration: BoxDecoration(
+          borderRadius: AppRadius.cardAll,
+          boxShadow: _hovering ? AppShadows.md : const [],
+        ),
+        child: Card(
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            borderRadius: AppRadius.cardAll,
+            side: BorderSide(
+              color: _hovering
+                  ? AppColors.accent.withValues(alpha: 0.35)
+                  : AppColors.line,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                flex: 10,
+                child: InkWell(
+                  onTap: widget.onOpenDetail,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      AnimatedScale(
+                        scale: (_hovering && !reduceMotion) ? 1.045 : 1,
+                        duration: reduceMotion
+                            ? Duration.zero
+                            : const Duration(milliseconds: 240),
+                        curve: Curves.easeOut,
+                        child: _productImage(product.image),
+                      ),
+                      IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            border: Border(
+                              bottom: BorderSide(
+                                color: Colors.black.withValues(alpha: 0.08),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (product.tag != null)
+                        Positioned(
+                          left: 12,
+                          top: 12,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 11, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: AppColors.card.withValues(alpha: 0.94),
+                              borderRadius: AppRadius.pill,
+                            ),
+                            child: Text(
+                              product.tag!,
+                              style: AppText.tag
+                                  .copyWith(fontSize: 10.5, letterSpacing: 0),
+                            ),
+                          ),
+                        ),
+                      Positioned(
+                        right: 6,
+                        top: 6,
+                        child: BookmarkButton(
+                          saved: widget.isFavorite,
+                          onToggle: widget.onToggleFavorite,
+                          itemLabel: product.name,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              Expanded(
+                flex: 12,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      InkWell(
+                        onTap: widget.onOpenDetail,
+                        child: Text(
+                          product.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppText.cardName.copyWith(fontSize: 15),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        product.description,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context)
+                            .textTheme
+                            .bodySmall
+                            ?.copyWith(fontSize: 11.5),
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      InkWell(
+                        onTap: widget.onOpenDetail,
+                        borderRadius: BorderRadius.circular(6),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 2),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                'Details & reviews',
+                                style: AppText.tag.copyWith(
+                                  letterSpacing: 0,
+                                  color: AppColors.accent,
+                                ),
+                              ),
+                              const SizedBox(width: 2),
+                              const Icon(
+                                Icons.arrow_forward_rounded,
+                                size: 14,
+                                color: AppColors.accent,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const Spacer(),
+                      const SizedBox(height: AppSpacing.xs),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              _StorefrontHomeScreenState._formatMoney(
+                                  product.price),
+                              style: AppText.price.copyWith(fontSize: 16),
+                            ),
+                          ),
+                          AddToCartButton(
+                            quantity: widget.quantity,
+                            onAdd: widget.onAdd,
+                            onRemove: widget.onRemove,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Spacious responsive Product Detail Modal:
+/// - Desktop (>= 768px): 2-column centered dialog (large photo left, scrollable
+///   details + ingredients + reviews + pinned AddToCart bar right).
+/// - Mobile (< 768px): smooth bottom sheet with hero photo, scrollable content,
+///   and pinned AddToCart footer.
+class _ProductDetailModal extends ConsumerStatefulWidget {
+  const _ProductDetailModal({
+    required this.product,
+    required this.cartVersion,
+    required this.favoritesVersion,
+    required this.quantityOf,
+    required this.isFavoriteOf,
+    required this.onToggleFavorite,
+    required this.onAdd,
+    required this.onRemove,
+  });
+
+  final _StoreProduct product;
+  final ValueNotifier<int> cartVersion;
+  final ValueNotifier<int> favoritesVersion;
+  final int Function() quantityOf;
+  final bool Function() isFavoriteOf;
+  final VoidCallback onToggleFavorite;
+  final VoidCallback onAdd;
+  final VoidCallback onRemove;
+
+  @override
+  ConsumerState<_ProductDetailModal> createState() =>
+      _ProductDetailModalState();
+}
+
+class _ProductDetailModalState extends ConsumerState<_ProductDetailModal> {
+  final _reviewComment = TextEditingController();
   bool _reviewsLoading = false;
   bool _submittingReview = false;
   String? _reviewError;
@@ -1518,24 +1769,28 @@ class _ProductCardState extends ConsumerState<_ProductCard> {
   int _reviewRating = 5;
 
   @override
+  void initState() {
+    super.initState();
+    _loadReviews();
+  }
+
+  @override
   void dispose() {
     _reviewComment.dispose();
     super.dispose();
   }
 
-  void _toggleExpanded() {
-    setState(() => _expanded = !_expanded);
-    if (_expanded && !_reviewsLoaded) _loadReviews();
+  double get _averageRating {
+    if (_reviews.isEmpty) return 0;
+    return _reviews.fold<int>(0, (total, review) => total + review.rating) /
+        _reviews.length;
   }
 
   Future<void> _loadReviews() async {
     final productId = int.tryParse(widget.product.id);
     final service = ref.read(bakeryServiceProvider);
     if (productId == null || service == null) {
-      setState(() {
-        _reviewsLoaded = true;
-        _reviewError = 'Reviews are unavailable for this item.';
-      });
+      setState(() => _reviewError = 'Reviews are unavailable for this item.');
       return;
     }
     setState(() {
@@ -1549,7 +1804,6 @@ class _ProductCardState extends ConsumerState<_ProductCard> {
       final myReview = mine.isEmpty ? null : mine.first;
       setState(() {
         _reviews = reviews;
-        _reviewsLoaded = true;
         _reviewsLoading = false;
         if (myReview != null) {
           _reviewRating = myReview.rating;
@@ -1588,318 +1842,356 @@ class _ProductCardState extends ConsumerState<_ProductCard> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
+  Widget _buildPhotoPane({required bool wide}) {
     final product = widget.product;
-    final auth = ref.watch(authControllerProvider);
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hovering = true),
-      onExit: (_) => setState(() => _hovering = false),
-      child: AnimatedContainer(
-        duration: reduceMotion
-            ? Duration.zero
-            : const Duration(milliseconds: 150),
-        curve: Curves.easeOut,
-        decoration: BoxDecoration(
-          borderRadius: AppRadius.cardAll,
-          boxShadow: _hovering ? AppShadows.md : const [],
-        ),
-        child: Card(
-          clipBehavior: Clip.antiAlias,
-          shape: RoundedRectangleBorder(
-            borderRadius: AppRadius.cardAll,
-            side: BorderSide(
-              color: _hovering
-                  ? AppColors.accent.withValues(alpha: 0.35)
-                  : AppColors.line,
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        _productImage(product.image),
+        if (product.tag != null)
+          Positioned(
+            left: 14,
+            top: 14,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: AppColors.card.withValues(alpha: 0.94),
+                borderRadius: AppRadius.pill,
+              ),
+              child: Text(
+                product.tag!,
+                style: AppText.tag.copyWith(fontSize: 11, letterSpacing: 0),
+              ),
             ),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+        Positioned(
+          right: wide ? 10 : 54,
+          top: 10,
+          child: ValueListenableBuilder<int>(
+            valueListenable: widget.favoritesVersion,
+            builder: (_, __, ___) => BookmarkButton(
+              saved: widget.isFavoriteOf(),
+              onToggle: widget.onToggleFavorite,
+              itemLabel: product.name,
+            ),
+          ),
+        ),
+        if (!wide)
+          Positioned(
+            right: 10,
+            top: 10,
+            child: Tooltip(
+              message: 'Close',
+              child: Material(
+                color: AppColors.card.withValues(alpha: 0.92),
+                shape: const CircleBorder(),
+                elevation: 2,
+                child: InkWell(
+                  onTap: () => Navigator.of(context).pop(),
+                  customBorder: const CircleBorder(),
+                  child: const SizedBox(
+                    width: 44,
+                    height: 44,
+                    child: Icon(Icons.close_rounded, size: 20),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildDetailsPane({required bool wide}) {
+    final product = widget.product;
+    final auth = ref.watch(authControllerProvider);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            wide ? AppSpacing.lg : AppSpacing.md,
+            wide ? AppSpacing.md : AppSpacing.lg,
+            AppSpacing.sm,
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                flex: 10,
-                child: InkWell(
-                  onTap: _toggleExpanded,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      AnimatedScale(
-                        scale: (_hovering && !reduceMotion) ? 1.045 : 1,
-                        duration: reduceMotion
-                            ? Duration.zero
-                            : const Duration(milliseconds: 240),
-                        curve: Curves.easeOut,
-                        child: _productImage(product.image),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      product.category.toUpperCase(),
+                      style: AppText.tag.copyWith(
+                        fontSize: 10.5,
+                        color: AppColors.accent,
                       ),
-                      IgnorePointer(
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            border: Border(
-                              bottom: BorderSide(
-                                color: Colors.black.withValues(alpha: 0.08),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    if (product.tag != null)
-                      Positioned(
-                        left: 12,
-                        top: 12,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 11, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: AppColors.card.withValues(alpha: 0.94),
-                            borderRadius: AppRadius.pill,
-                          ),
-                          child: Text(
-                            product.tag!,
-                            style: AppText.tag
-                                .copyWith(fontSize: 10.5, letterSpacing: 0),
-                          ),
-                        ),
-                      ),
-                    Positioned(
-                      right: 6,
-                      top: 6,
-                      child: BookmarkButton(
-                        saved: widget.isFavorite,
-                        onToggle: widget.onToggleFavorite,
-                        itemLabel: product.name,
-                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      product.name,
+                      style: Theme.of(context).textTheme.headlineSmall,
                     ),
                   ],
                 ),
               ),
+              if (wide)
+                IconButton(
+                  tooltip: 'Close',
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: const Icon(Icons.close_rounded),
+                ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              0,
+              AppSpacing.lg,
+              AppSpacing.lg,
             ),
-          Expanded(
-            flex: 12,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  InkWell(
-                    onTap: _toggleExpanded,
-                    child: Text(
-                      product.name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppText.cardName.copyWith(fontSize: 15),
-                    ),
-                  ),
-                  const SizedBox(height: 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  product.description,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: AppColors.muted,
+                        height: 1.5,
+                      ),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                Text(
+                  'Ingredients used',
+                  style: AppText.tag.copyWith(letterSpacing: 0),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                if (product.ingredients.isEmpty)
                   Text(
-                    product.description,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context)
-                        .textTheme
-                        .bodySmall
-                        ?.copyWith(fontSize: 11.5),
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
-                  InkWell(
-                    onTap: _toggleExpanded,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          'Ingredients used',
-                          style: AppText.tag.copyWith(letterSpacing: 0),
-                        ),
-                        Icon(
-                          _expanded ? Icons.expand_less : Icons.expand_more,
-                          size: 18,
-                          color: AppColors.accent,
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (_expanded)
-                    Flexible(
-                      child: SingleChildScrollView(
-                        padding: const EdgeInsets.only(top: AppSpacing.xs),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            if (product.ingredients.isEmpty)
-                              Text(
-                                'Ingredients not listed',
-                                style: Theme.of(context).textTheme.bodySmall,
-                              )
-                            else
-                              Wrap(
-                                spacing: AppSpacing.xs,
-                                runSpacing: AppSpacing.xs,
-                                children: [
-                                  for (final ingredient in product.ingredients)
-                                    DecoratedBox(
-                                      decoration: const BoxDecoration(
-                                        color: AppColors.surface,
-                                        borderRadius: AppRadius.pill,
-                                      ),
-                                      child: Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 8,
-                                          vertical: 3,
-                                        ),
-                                        child: Text(
-                                          ingredient,
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .bodySmall,
-                                        ),
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            const Divider(height: AppSpacing.lg),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    'Reviews (${_reviews.length})',
-                                    style:
-                                        AppText.tag.copyWith(letterSpacing: 0),
-                                  ),
-                                ),
-                                if (_reviews.isNotEmpty)
-                                  Text(
-                                    '${_averageRating.toStringAsFixed(1)} ★',
-                                    style: AppText.muted,
-                                  ),
-                              ],
+                    'Ingredients not listed',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  )
+                else
+                  Wrap(
+                    spacing: AppSpacing.xs,
+                    runSpacing: AppSpacing.xs,
+                    children: [
+                      for (final ingredient in product.ingredients)
+                        DecoratedBox(
+                          decoration: const BoxDecoration(
+                            color: AppColors.surface,
+                            borderRadius: AppRadius.pill,
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
                             ),
-                            if (_reviewsLoading)
-                              const LinearProgressIndicator()
-                            else if (_reviewError != null)
-                              TextButton(
-                                onPressed: _loadReviews,
-                                child: Text(_reviewError!),
-                              )
-                            else if (_reviews.isEmpty)
-                              Text(
-                                'No reviews yet.',
-                                style: Theme.of(context).textTheme.bodySmall,
-                              )
-                            else
-                              for (final review in _reviews)
-                                Padding(
-                                  padding: const EdgeInsets.only(
-                                    top: AppSpacing.xs,
-                                  ),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        '${review.username} · ${List.filled(review.rating, '★').join()}',
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .labelSmall,
-                                      ),
-                                      if (review.comment.isNotEmpty)
-                                        Text(
-                                          review.comment,
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .bodySmall,
-                                        ),
-                                    ],
-                                  ),
-                                ),
-                            const SizedBox(height: AppSpacing.sm),
-                            if (auth.isAuthenticated) ...[
-                              Text(
-                                _reviews.any((review) => review.isMine)
-                                    ? 'Update your review'
-                                    : 'Leave a review',
-                                style: Theme.of(context).textTheme.labelMedium,
-                              ),
-                              Row(
-                                children: [
-                                  StarRating(
-                                    value: _reviewRating,
-                                    size: 20,
-                                    disabled: _submittingReview,
-                                    onValueChange: (rating) => setState(
-                                      () => _reviewRating = rating,
-                                    ),
-                                  ),
-                                  const Spacer(),
-                                  TextButton(
-                                    onPressed: _submittingReview
-                                        ? null
-                                        : _submitReview,
-                                    child: _submittingReview
-                                        ? const SizedBox(
-                                            width: 16,
-                                            height: 16,
-                                            child: CircularProgressIndicator(
-                                              strokeWidth: 2,
-                                            ),
-                                          )
-                                        : const Text('Save'),
-                                  ),
-                                ],
-                              ),
-                              TextField(
-                                controller: _reviewComment,
-                                maxLength: 300,
-                                maxLines: 2,
-                                decoration: const InputDecoration(
-                                  labelText: 'Your review (optional)',
-                                  isDense: true,
-                                ),
-                              ),
-                            ] else
-                              TextButton(
-                                onPressed: () => context.push(
-                                  '/login?redirect=%2F',
-                                ),
-                                child: const Text('Log in to leave a review'),
-                              ),
-                          ],
+                            child: Text(
+                              ingredient,
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ),
                         ),
+                    ],
+                  ),
+                const Divider(height: AppSpacing.xl),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Customer reviews (${_reviews.length})',
+                        style: AppText.tag.copyWith(letterSpacing: 0),
                       ),
                     ),
-                  if (!_expanded) const Spacer(),
+                    if (_reviews.isNotEmpty)
+                      Text(
+                        '${_averageRating.toStringAsFixed(1)} ★',
+                        style: AppText.muted.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                if (_reviewsLoading)
+                  const LinearProgressIndicator()
+                else if (_reviewError != null)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton(
+                      onPressed: _loadReviews,
+                      child: Text(_reviewError!),
+                    ),
+                  )
+                else if (_reviews.isEmpty)
+                  Text(
+                    'No reviews yet. Be the first to share what you think!',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: AppColors.muted,
+                        ),
+                  )
+                else
+                  for (final review in _reviews)
+                    Container(
+                      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+                      padding: const EdgeInsets.all(AppSpacing.sm),
+                      decoration: BoxDecoration(
+                        color: AppColors.surface.withValues(alpha: 0.6),
+                        borderRadius: AppRadius.inputAll,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${review.username} · ${List.filled(review.rating, '★').join()}',
+                            style: Theme.of(context)
+                                .textTheme
+                                .labelMedium
+                                ?.copyWith(fontWeight: FontWeight.w600),
+                          ),
+                          if (review.comment.isNotEmpty) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              review.comment,
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                const SizedBox(height: AppSpacing.md),
+                if (auth.isAuthenticated) ...[
+                  Text(
+                    _reviews.any((review) => review.isMine)
+                        ? 'Update your review'
+                        : 'Leave a review',
+                    style: Theme.of(context).textTheme.labelMedium,
+                  ),
                   const SizedBox(height: AppSpacing.xs),
                   Row(
                     children: [
-                      Expanded(
-                        child: Text(
-                          _StorefrontHomeScreenState._formatMoney(
-                              product.price),
-                          style: AppText.price.copyWith(fontSize: 16),
-                        ),
+                      StarRating(
+                        value: _reviewRating,
+                        size: 24,
+                        disabled: _submittingReview,
+                        onValueChange: (rating) =>
+                            setState(() => _reviewRating = rating),
                       ),
-                      AddToCartButton(
-                        quantity: widget.quantity,
-                        onAdd: widget.onAdd,
-                        onRemove: widget.onRemove,
+                      const Spacer(),
+                      FilledButton.tonal(
+                        onPressed: _submittingReview ? null : _submitReview,
+                        child: _submittingReview
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Text('Save'),
                       ),
                     ],
                   ),
-                ],
-              ),
+                  const SizedBox(height: AppSpacing.sm),
+                  TextField(
+                    controller: _reviewComment,
+                    maxLength: 300,
+                    maxLines: 2,
+                    decoration: const InputDecoration(
+                      labelText: 'Your review (optional)',
+                      isDense: true,
+                    ),
+                  ),
+                ] else
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: OutlinedButton(
+                      onPressed: () {
+                        Navigator.of(context).pop();
+                        context.push('/login?redirect=%2F');
+                      },
+                      child: const Text('Log in to leave a review'),
+                    ),
+                  ),
+              ],
             ),
           ),
-        ],
-      ),
         ),
-      ),
+        Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.lg,
+            vertical: AppSpacing.md,
+          ),
+          decoration: BoxDecoration(
+            color: AppColors.card,
+            border: Border(
+              top: BorderSide(color: AppColors.accent.withValues(alpha: 0.14)),
+            ),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Price',
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                            color: AppColors.muted,
+                          ),
+                    ),
+                    Text(
+                      _StorefrontHomeScreenState._formatMoney(product.price),
+                      style: AppText.price.copyWith(fontSize: 20),
+                    ),
+                  ],
+                ),
+              ),
+              ValueListenableBuilder<int>(
+                valueListenable: widget.cartVersion,
+                builder: (_, __, ___) => AddToCartButton(
+                  quantity: widget.quantityOf(),
+                  onAdd: widget.onAdd,
+                  onRemove: widget.onRemove,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
-  double get _averageRating {
-    if (_reviews.isEmpty) return 0;
-    return _reviews.fold<int>(0, (total, review) => total + review.rating) /
-        _reviews.length;
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final wide = constraints.maxWidth >= 660;
+        if (wide) {
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(flex: 5, child: _buildPhotoPane(wide: true)),
+              Expanded(flex: 6, child: _buildDetailsPane(wide: true)),
+            ],
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(height: 220, child: _buildPhotoPane(wide: false)),
+            Expanded(child: _buildDetailsPane(wide: false)),
+          ],
+        );
+      },
+    );
   }
 }
 
