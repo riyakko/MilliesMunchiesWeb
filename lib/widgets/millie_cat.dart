@@ -17,6 +17,8 @@ enum _MilliePose {
   walk3,
   walk4,
   happy,
+  grumpy,
+  hiss,
   sleep,
   sleep2,
   carried,
@@ -28,6 +30,8 @@ enum _MillieBehavior {
   sit,
   sleep,
   happy,
+  grumpy,
+  hiss,
   carried,
   falling,
   blep,
@@ -87,6 +91,13 @@ class _MillieCatOverlayState extends State<MillieCatOverlay>
     'Put me down and go check out.',
   ];
 
+  static const List<String> _hissLines = [
+    '*hiss!* Hands off the fluff!',
+    'Bap! Back off, human!',
+    'Stop poking me or I’m knocking your cookies off the counter!',
+    'Too much! Personal space!!',
+  ];
+
   static const Map<_MilliePose, String> _idleQuips = {
     _MilliePose.blep: 'What are you staring at. Keep scrolling.',
     _MilliePose.stretch: 'Out of my way. Stretching.',
@@ -106,6 +117,9 @@ class _MillieCatOverlayState extends State<MillieCatOverlay>
   bool _hovered = false;
   bool _crownUnlocked = false;
   int _petCount = 0;
+  double _annoyance = 0;
+  DateTime? _lastPetAt;
+  double _lastDragDx = 0;
 
   _MillieBehavior _behavior = _MillieBehavior.sit;
   _MilliePose _pose = _MilliePose.sit;
@@ -193,36 +207,71 @@ class _MillieCatOverlayState extends State<MillieCatOverlay>
     if (event == null || _dismissed || !mounted) return;
     if (_behavior != _MillieBehavior.carried &&
         _behavior != _MillieBehavior.falling) {
-      _behavior = _MillieBehavior.happy;
-      _pose = _MilliePose.happy;
-      _stateTimer = event.celebrate ? 2.6 : 1.6;
+      _behavior = event.celebrate ? _MillieBehavior.happy : _MillieBehavior.grumpy;
+      _pose = event.celebrate ? _MilliePose.happy : _MilliePose.grumpy;
+      _stateTimer = event.celebrate ? 2.6 : 1.8;
       if (event.celebrate) _burstHeart();
     }
     _say(event.line, durationMs: event.celebrate ? 4000 : 2800);
   }
 
+  void _triggerHiss([String? customLine]) {
+    _carryPointer = null;
+    _zooming = false;
+    _annoyance = 35; // cool down partially after venting
+    if (_yFromBottom > 14) {
+      _behavior = _MillieBehavior.falling;
+      _pose = _MilliePose.hiss;
+      _vy = 0;
+    } else {
+      _yFromBottom = 10;
+      _behavior = _MillieBehavior.hiss;
+      _pose = _MilliePose.hiss;
+      _stateTimer = 1.9;
+    }
+    _say(
+      customLine ?? _hissLines[_rng.nextInt(_hissLines.length)],
+      durationMs: 2600,
+    );
+    setState(() {});
+  }
+
   void _pet() {
     _petCount++;
-    _burstHeart();
-    _behavior = _MillieBehavior.happy;
-    _pose = _MilliePose.happy;
-    _stateTimer = 2.0;
+    final now = DateTime.now();
+    final rapid = _lastPetAt != null &&
+        now.difference(_lastPetAt!).inMilliseconds < 2400;
+    _lastPetAt = now;
+    _annoyance = (_annoyance + (rapid ? 24 : 10)).clamp(0.0, 100.0);
+
+    if (_annoyance >= 65) {
+      _triggerHiss();
+      return;
+    }
 
     if (_petCount == 5 && !_crownUnlocked) {
       _crownUnlocked = true;
+      _burstHeart();
+      _behavior = _MillieBehavior.happy;
+      _pose = _MilliePose.happy;
+      _stateTimer = 2.4;
       _say(
         'A crown. Great. Now leave me to nap.',
         durationMs: 4000,
       );
-    } else if (_petCount % 4 == 0 && !MediaQuery.disableAnimationsOf(context)) {
-      _zooming = true;
-      _behavior = _MillieBehavior.walk;
-      _stateTimer = 2.4;
+    } else if (_petCount > 5 && _annoyance < 22 && _rng.nextDouble() < 0.35) {
+      _burstHeart();
+      _behavior = _MillieBehavior.happy;
+      _pose = _MilliePose.happy;
+      _stateTimer = 2.0;
       _say(
-        'Too many humans here. I’m outta here.',
-        durationMs: 2600,
+        '…okay fine. That spot behind the ear isn’t terrible.',
+        durationMs: 3000,
       );
     } else {
+      _behavior = _MillieBehavior.grumpy;
+      _pose = _MilliePose.grumpy;
+      _stateTimer = 2.0;
       _say(_petLines[(_petCount - 1) % _petLines.length]);
     }
     setState(() {});
@@ -233,18 +282,31 @@ class _MillieCatOverlayState extends State<MillieCatOverlay>
     _pose = _MilliePose.carried;
     _zooming = false;
     _vy = 0;
+    _lastDragDx = 0;
+    _annoyance = (_annoyance + 14).clamp(0.0, 100.0);
     _say('Hey. Put me down. Right now.', durationMs: 2600);
     setState(() {});
   }
 
   void _onDragUpdate(DragUpdateDetails details) {
     if (_behavior != _MillieBehavior.carried) return;
+    final dx = details.delta.dx;
+    // Detect vigorous side-to-side shaking (like Tutong & Shadow)
+    if (dx.abs() > 4.5 && _lastDragDx != 0 && dx.sign != _lastDragDx.sign) {
+      _annoyance = (_annoyance + 26).clamp(0.0, 100.0);
+      if (_annoyance >= 75) {
+        _triggerHiss('Stop shaking me!! *hiss!*');
+        return;
+      }
+    }
+    if (dx.abs() > 2.5) _lastDragDx = dx;
+
     setState(() {
-      _x = (_x + details.delta.dx).clamp(8, _viewportWidth - _catWidth - 8);
+      _x = (_x + dx).clamp(8, _viewportWidth - _catWidth - 8);
       _yFromBottom = (_yFromBottom - details.delta.dy)
           .clamp(10, _viewportHeight - _catHeight - 80);
-      if (details.delta.dx.abs() > 1.5) {
-        _facing = details.delta.dx > 0 ? 1 : -1;
+      if (dx.abs() > 1.5) {
+        _facing = dx > 0 ? 1 : -1;
       }
     });
   }
@@ -271,7 +333,19 @@ class _MillieCatOverlayState extends State<MillieCatOverlay>
         : ((elapsed - _lastTick!).inMicroseconds / 1e6).clamp(0.0, 0.05);
     _lastTick = elapsed;
 
-    if (_dismissed || _behavior == _MillieBehavior.carried) return;
+    if (_dismissed) return;
+
+    if (_behavior == _MillieBehavior.carried) {
+      _annoyance = (_annoyance + 14 * dt).clamp(0.0, 100.0);
+      if (_annoyance >= 85) {
+        _triggerHiss('Put me down!! Too long!');
+      }
+      return;
+    }
+
+    if (_annoyance > 0) {
+      _annoyance = (_annoyance - 15 * dt).clamp(0.0, 100.0);
+    }
 
     var dirty = false;
 
@@ -571,10 +645,10 @@ class _MillieSheetSprite extends StatelessWidget {
   final bool showCrown;
 
   static const int _cols = 4;
-  static const int _rows = 3;
+  static const int _rows = 4;
 
-  // (col, row) inside the 4x3 24x24 modular assets/images/millie_sprites.png sheet.
-  // All 12 sprites naturally face LEFT; parent Transform mirrors them when right.
+  // (col, row) inside the 4x4 32x32 modular assets/images/millie_sprites_v3.png sheet.
+  // All sprites naturally face LEFT; parent Transform mirrors them when right.
   static const Map<_MilliePose, (int, int)> _cells = {
     _MilliePose.sit: (0, 0),
     _MilliePose.sit2: (1, 0),
@@ -589,6 +663,8 @@ class _MillieSheetSprite extends StatelessWidget {
     _MilliePose.carried: (2, 2),
     _MilliePose.sleep: (3, 2),
     _MilliePose.sleep2: (3, 2),
+    _MilliePose.grumpy: (0, 3),
+    _MilliePose.hiss: (1, 3),
   };
 
   @override
@@ -623,7 +699,7 @@ class _MillieSheetSprite extends StatelessWidget {
                       width: w * _cols,
                       height: h * _rows,
                       child: Image.asset(
-                        'assets/images/millie_sprites_v2.png',
+                        'assets/images/millie_sprites_v3.png',
                         fit: BoxFit.fill,
                         filterQuality: FilterQuality.none,
                         gaplessPlayback: true,
