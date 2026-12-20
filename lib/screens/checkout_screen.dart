@@ -255,6 +255,51 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         0;
     final total = subtotal + deliveryFee - adjustedDiscount;
 
+    final canPlaceOrder = !_submitting &&
+        !_loadingSlots &&
+        (_fulfillmentMethod != 'delivery' || _selectedDeliveryZoneId != null);
+
+    Widget buildHeader() => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Schedule your fresh-baked order',
+              style: Theme.of(context).textTheme.headlineMedium,
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              'Choose how you’ll pay, then confirm where and when your order should arrive.',
+              style: AppText.muted,
+            ),
+          ],
+        );
+
+    Widget buildVoucherCard() => CheckoutVoucherSelector(
+          key: ValueKey(auth.user?.id ?? 'guest-vouchers'),
+          service: service,
+          userId: auth.isAuthenticated ? auth.user?.id : null,
+          subtotal: subtotal,
+          deliveryFee: deliveryFee,
+          fulfillmentMethod: _fulfillmentMethod,
+          deliveryZoneId: _selectedDeliveryZoneId,
+          selectedVoucher: _selectedVoucher,
+          onChanged: (voucher) => setState(() => _selectedVoucher = voucher),
+        );
+
+    Widget buildSummaryWithAction() => _orderSummary(
+          cart,
+          subtotal,
+          deliveryFee: deliveryFee,
+          discount: adjustedDiscount,
+          total: total,
+          errorMessage: _errorMessage,
+          canPlaceOrder: canPlaceOrder,
+          onPlaceOrder: () => _placeOrder(cart),
+          accountCaption: auth.isAuthenticated
+              ? 'Signed in as ${auth.profile?.username ?? auth.user?.email ?? 'Customer'}'
+              : 'Checking out as a guest',
+        );
+
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
@@ -264,114 +309,88 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         ),
         title: const Text('Payment & Delivery'),
       ),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1000),
-          child: cart.isEmpty
-              ? _emptyCart()
-              : Form(
-                  key: _formKey,
-                  child: ListView(
-                    padding: const EdgeInsets.all(AppSpacing.xl),
-                    children: [
-                      Text(
-                        'Schedule your fresh-baked order',
-                        style: Theme.of(context).textTheme.headlineMedium,
-                      ),
-                      const SizedBox(height: AppSpacing.xs),
-                      Text(
-                        'Choose how you’ll pay, then confirm where and when your order should arrive.',
-                        style: AppText.muted,
-                      ),
-                      const SizedBox(height: AppSpacing.xl),
-                      LayoutBuilder(
-                        builder: (context, constraints) {
-                          final stacked = constraints.maxWidth < 720;
-                          final details =
-                              _deliveryDetails(auth.isAuthenticated);
-                          final payment = _paymentDetails();
-                          if (stacked) {
-                            return Column(
-                              children: [
-                                details,
-                                const SizedBox(height: AppSpacing.lg),
-                                payment,
-                              ],
-                            );
-                          }
-                          return Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(child: details),
-                              const SizedBox(width: AppSpacing.lg),
-                              Expanded(child: payment),
-                            ],
-                          );
-                        },
-                      ),
-                      const SizedBox(height: AppSpacing.lg),
-                      CheckoutVoucherSelector(
-                        key: ValueKey(auth.user?.id ?? 'guest-vouchers'),
-                        service: service,
-                        userId: auth.isAuthenticated ? auth.user?.id : null,
-                        subtotal: subtotal,
-                        deliveryFee: deliveryFee,
-                        fulfillmentMethod: _fulfillmentMethod,
-                        deliveryZoneId: _selectedDeliveryZoneId,
-                        selectedVoucher: _selectedVoucher,
-                        onChanged: (voucher) =>
-                            setState(() => _selectedVoucher = voucher),
-                      ),
-                      const SizedBox(height: AppSpacing.lg),
-                      _orderSummary(
-                        cart,
-                        subtotal,
-                        deliveryFee: deliveryFee,
-                        discount: adjustedDiscount,
-                        total: total,
-                      ),
-                      if (_errorMessage != null) ...[
-                        const SizedBox(height: AppSpacing.md),
-                        Semantics(
-                          liveRegion: true,
-                          child: _ErrorBanner(message: _errorMessage!),
+      body: cart.isEmpty
+          ? Center(child: _emptyCart())
+          : Form(
+              key: _formKey,
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final wide = constraints.maxWidth >= 960;
+                  if (!wide) {
+                    return Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 720),
+                        child: ListView(
+                          padding: const EdgeInsets.all(AppSpacing.lg),
+                          children: [
+                            buildHeader(),
+                            const SizedBox(height: AppSpacing.lg),
+                            _deliveryDetails(auth.isAuthenticated),
+                            const SizedBox(height: AppSpacing.lg),
+                            _paymentDetails(),
+                            const SizedBox(height: AppSpacing.lg),
+                            buildVoucherCard(),
+                            const SizedBox(height: AppSpacing.lg),
+                            buildSummaryWithAction(),
+                            const SizedBox(height: AppSpacing.xl),
+                          ],
                         ),
-                      ],
-                      const SizedBox(height: AppSpacing.lg),
-                      FilledButton.icon(
-                        onPressed: _submitting ||
-                                _loadingSlots ||
-                                (_fulfillmentMethod == 'delivery' &&
-                                    _selectedDeliveryZoneId == null)
-                            ? null
-                            : () => _placeOrder(cart),
-                        icon: _submitting
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.white,
+                      ),
+                    );
+                  }
+
+                  // Desktop 2-column checkout: independently scrollable form on
+                  // the left + sticky live Order Summary & Place Order on right.
+                  return Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 1160),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.xl,
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              flex: 7,
+                              child: SingleChildScrollView(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: AppSpacing.xl,
                                 ),
-                              )
-                            : const Icon(Icons.lock_outline),
-                        label: Text(
-                          _submitting ? 'Placing order…' : 'Place order',
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    buildHeader(),
+                                    const SizedBox(height: AppSpacing.xl),
+                                    _deliveryDetails(auth.isAuthenticated),
+                                    const SizedBox(height: AppSpacing.lg),
+                                    _paymentDetails(),
+                                    const SizedBox(height: AppSpacing.lg),
+                                    buildVoucherCard(),
+                                    const SizedBox(height: AppSpacing.xl),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.xl),
+                            Expanded(
+                              flex: 5,
+                              child: SingleChildScrollView(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: AppSpacing.xl,
+                                ),
+                                child: buildSummaryWithAction(),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      const SizedBox(height: AppSpacing.md),
-                      Text(
-                        auth.isAuthenticated
-                            ? 'Signed in as ${auth.profile?.username ?? auth.user?.email ?? 'Customer'}'
-                            : 'Checking out as a guest',
-                        textAlign: TextAlign.center,
-                        style: AppText.muted,
-                      ),
-                    ],
-                  ),
-                ),
-        ),
-      ),
+                    ),
+                  );
+                },
+              ),
+            ),
     );
   }
 
@@ -658,68 +677,167 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     required double deliveryFee,
     required double discount,
     required double total,
-  }) =>
-      Card(
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text('Order summary',
-                  style: Theme.of(context).textTheme.titleLarge),
-              const SizedBox(height: AppSpacing.md),
-              for (final line in cart.values)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text('${line.quantity} × ${line.name}'),
-                      ),
-                      Text(_money(line.price * line.quantity)),
-                    ],
+    required String? errorMessage,
+    required bool canPlaceOrder,
+    required VoidCallback onPlaceOrder,
+    required String accountCaption,
+  }) {
+    final itemCount = cart.values.fold<int>(0, (sum, l) => sum + l.quantity);
+    const tabular = [FontFeature.tabularFigures()];
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text('Order summary',
+                    style: Theme.of(context).textTheme.titleLarge),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: AppColors.surface,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    '$itemCount ${itemCount == 1 ? 'treat' : 'treats'}',
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: AppColors.accentDark,
+                          fontWeight: FontWeight.w600,
+                          fontFeatures: tabular,
+                        ),
                   ),
                 ),
-              const Divider(),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text('Subtotal'),
-                  Text(_money(subtotal)),
-                ],
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
+            for (final line in cart.values)
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Text('${line.quantity} × ${line.name}'),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Text(
+                      _money(line.price * line.quantity),
+                      style: Theme.of(context)
+                          .textTheme
+                          .bodyMedium
+                          ?.copyWith(fontFeatures: tabular),
+                    ),
+                  ],
+                ),
               ),
-              const SizedBox(height: AppSpacing.xs),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(_fulfillmentMethod == 'pickup'
-                      ? 'Pickup'
-                      : 'Delivery fee'),
-                  Text(_fulfillmentMethod == 'pickup'
+            const Divider(height: AppSpacing.lg),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text('Subtotal', style: AppText.muted),
+                Text(
+                  _money(subtotal),
+                  style: Theme.of(context)
+                      .textTheme
+                      .bodyMedium
+                      ?.copyWith(fontFeatures: tabular),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  _fulfillmentMethod == 'pickup' ? 'Pickup' : 'Delivery fee',
+                  style: AppText.muted,
+                ),
+                Text(
+                  _fulfillmentMethod == 'pickup'
                       ? '₱0.00'
-                      : _money(deliveryFee)),
-                ],
-              ),
+                      : _money(deliveryFee),
+                  style: Theme.of(context)
+                      .textTheme
+                      .bodyMedium
+                      ?.copyWith(fontFeatures: tabular),
+                ),
+              ],
+            ),
+            if (discount > 0) ...[
               const SizedBox(height: AppSpacing.xs),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text('Discount'),
-                  Text('-${_money(discount)}'),
-                ],
-              ),
-              const Divider(),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text('Total', style: Theme.of(context).textTheme.titleMedium),
-                  Text(_money(total), style: AppText.price),
+                  Text('Voucher discount', style: AppText.muted),
+                  Text(
+                    '-${_money(discount)}',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: const Color(0xFF2E6B47),
+                          fontWeight: FontWeight.w600,
+                          fontFeatures: tabular,
+                        ),
+                  ),
                 ],
               ),
             ],
-          ),
+            const Divider(height: AppSpacing.lg),
+            Semantics(
+              liveRegion: true,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text('Total', style: Theme.of(context).textTheme.titleMedium),
+                  Text(
+                    _money(total),
+                    style: AppText.price.copyWith(fontFeatures: tabular),
+                  ),
+                ],
+              ),
+            ),
+            if (errorMessage != null) ...[
+              const SizedBox(height: AppSpacing.md),
+              Semantics(
+                liveRegion: true,
+                child: _ErrorBanner(message: errorMessage),
+              ),
+            ],
+            const SizedBox(height: AppSpacing.lg),
+            FilledButton.icon(
+              onPressed: canPlaceOrder ? onPlaceOrder : null,
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(48),
+              ),
+              icon: _submitting
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Icon(Icons.lock_outline),
+              label: Text(
+                _submitting
+                    ? 'Placing order…'
+                    : 'Place order · ${_money(total)}',
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              accountCaption,
+              textAlign: TextAlign.center,
+              style: AppText.muted,
+            ),
+          ],
         ),
-      );
+      ),
+    );
+  }
 
   Widget _emptyCart() => Padding(
         padding: const EdgeInsets.all(AppSpacing.xl),
