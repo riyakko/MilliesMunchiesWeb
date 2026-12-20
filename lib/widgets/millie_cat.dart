@@ -510,32 +510,33 @@ class _MillieCatOverlayState extends State<MillieCatOverlay>
   }
 }
 
-// Adorable fluffy cream Persian pixel sprites (22x20) in a cohesive warm-cocoa
-// outlined style matching the bakery palette and Millie's real-life coat.
+// Adorable fluffy cream Persian pixel sprites (22x20) combining Millie's
+// warm-cocoa outlined fluff with Tutong & Shadow's iconic big ringed eyes
+// (framed with a crisp dark eyeliner in the painter so the yellow ring pops
+// cleanly against cream fur).
 // O = warm cocoa outline (#4A3222)
 // C = warm cream-peach Persian coat (#E8C7A0)
 // L = bright sunlit fluffy mane, cheeks & paws (#FFF3E2)
 // S = toasted-ginger tabby & tail shading (#C89B6E)
 // E = soft sunlit rose-peach inner ear (#E8A89A)
-// A = warm honey-amber iris (#D48C28)
-// K = deep espresso pupil & closed lashes (#261710)
-// W = crisp white eye catchlight (#FFFDF9)
-// P = cute dusty-rose nose / blep / blush (#D6837E)
+// Y = Tutong-style bright golden-yellow eye ring (#FCE07E)
+// K = deep espresso pupil & closed lashes (#1A100B)
+// P = cute dusty-rose nose / blep / blush (#E87A86)
 // G = unlockable golden crown (#F5A623)
 const Map<_MilliePose, List<String>> _kMillieSprites = {
   _MilliePose.sit: [
     '......................',
     '......................',
-    '........OO....OO......',
-    '.......OEOO..OOEO.....',
-    '.......OECOOOOCEO.....',
-    '......OCCCSCSCCCCO....',
-    '.....OCCCCCCCCCCCCO...',
-    '.....OCCCWKCCWKCCCO...',
-    '.....OCCCAKCCAKCCCO...',
-    '......OCCCCPPCCCCO....',
-    '..OOO..OLLLLLLLLLO....',
-    '.OCCCO.OLLLLLLLLLCO...',
+    '.......OO....OO.......',
+    '......OEOO..OOEO......',
+    '......OECOOOOCEO......',
+    '.....OCCCSCSCCCCO.....',
+    '.....OCCYYCCCYYCCCO...',
+    '.....OCYKKYCYKKYCCO...',
+    '.....OCYKKYCYKKYCCO...',
+    '.....OCYKKYCYKKYCCO...',
+    '..OOO.OCYYCPCYYCCO....',
+    '.OCCCO.OLLLLLLLLLO....',
     '.OCLCCOLLLLLLLLLCCO...',
     '.OCSCCOLLLLLLLLCCCO...',
     '..OCCCCCLLLLLLCCCCO...',
@@ -548,16 +549,16 @@ const Map<_MilliePose, List<String>> _kMillieSprites = {
   _MilliePose.sit2: [
     '......................',
     '......................',
-    '........OO....OO......',
-    '.......OEOO..OOEO.....',
-    '.......OECOOOOCEO.....',
-    '......OCCCSCSCCCCO....',
-    '.....OCCCCCCCCCCCCO...',
-    '.....OCCCWKCCWKCCCO...',
-    '.....OCCCAKCCAKCCCO...',
-    '.OOO..OCCCCPPCCCCO....',
-    'OCCCO..OLLLLLLLLLO....',
-    'OCLCCO.OLLLLLLLLLCO...',
+    '.......OO....OO.......',
+    '......OEOO..OOEO......',
+    '......OECOOOOCEO......',
+    '.....OCCCSCSCCCCO.....',
+    '.....OCCYYCCCYYCCCO...',
+    '.....OCYKKYCYKKYCCO...',
+    '.....OCYKKYCYKKYCCO...',
+    '.OOO.OCYKKYCYKKYCCO...',
+    'OCCCO.OCYYCPCYYCCO....',
+    'OCLCCO.OLLLLLLLLLO....',
     '.OCSCCOLLLLLLLLLCCO...',
     '..OCCCOLLLLLLLLCCCO...',
     '..OCCCCCLLLLLLCCCCO...',
@@ -570,16 +571,16 @@ const Map<_MilliePose, List<String>> _kMillieSprites = {
   _MilliePose.blink: [
     '......................',
     '......................',
-    '........OO....OO......',
-    '.......OEOO..OOEO.....',
-    '.......OECOOOOCEO.....',
-    '......OCCCSCSCCCCO....',
+    '.......OO....OO.......',
+    '......OEOO..OOEO......',
+    '......OECOOOOCEO......',
+    '.....OCCCSCSCCCCO.....',
     '.....OCCCCCCCCCCCCO...',
     '.....OCCCCCCCCCCCCO...',
-    '.....OCCCKKCCKKCCCO...',
-    '......OCCCCPPCCCCO....',
-    '..OOO..OLLLLLLLLLO....',
-    '.OCCCO.OLLLLLLLLLCO...',
+    '.....OCCKKKCCKKKCCO...',
+    '.....OCCCCCCCCCCCCO...',
+    '..OOO.OCCCCPCCCCCO....',
+    '.OCCCO.OLLLLLLLLLO....',
     '.OCLCCOLLLLLLLLLCCO...',
     '.OCSCCOLLLLLLLLCCCO...',
     '..OCCCCCLLLLLLCCCCO...',
@@ -592,17 +593,17 @@ const Map<_MilliePose, List<String>> _kMillieSprites = {
   _MilliePose.blep: [
     '......................',
     '......................',
-    '........OO....OO......',
-    '.......OEOO..OOEO.....',
-    '.......OECOOOOCEO.....',
-    '......OCCCSCSCCCCO....',
-    '.....OCCCCCCCCCCCCO...',
-    '.....OCCCWKCCWKCCCO...',
-    '.....OCCCAKCCAKCCCO...',
-    '......OCCCCPPCCCCO....',
-    '..OOO..OLLLLPPLLLO....',
-    '.OCCCO.OLLLLPLLLLCO...',
-    '.OCLCCOLLLLLLLLLCCO...',
+    '.......OO....OO.......',
+    '......OEOO..OOEO......',
+    '......OECOOOOCEO......',
+    '.....OCCCSCSCCCCO.....',
+    '.....OCCYYCCCYYCCCO...',
+    '.....OCYKKYCYKKYCCO...',
+    '.....OCYKKYCYKKYCCO...',
+    '.....OCYKKYCYKKYCCO...',
+    '..OOO.OCYYCPPYYCCO....',
+    '.OCCCO.OLLLLPPLLLO....',
+    '.OCLCCOLLLLLLPLCCO....',
     '.OCSCCOLLLLLLLLCCCO...',
     '..OCCCCCLLLLLLCCCCO...',
     '...OCCCCCCCCCCCCCO....',
@@ -614,16 +615,16 @@ const Map<_MilliePose, List<String>> _kMillieSprites = {
   _MilliePose.happy: [
     '......................',
     '......................',
-    '........OO....OO......',
-    '.......OEOO..OOEO.....',
-    '.......OECOOOOCEO.....',
-    '......OCCCSCSCCCCO....',
+    '.......OO....OO.......',
+    '......OEOO..OOEO......',
+    '......OECOOOOCEO......',
+    '.....OCCCSCSCCCCO.....',
     '.....OCCCCCCCCCCCCO...',
     '.....OCCCKCCCCKCCCO...',
     '.....OCCKCKCCKCKCCO...',
-    '......OCPCCPPCCPCO....',
-    '..OOO..OLLLLLLLLLO....',
-    '.OCCCO.OLLLLLLLLLCO...',
+    '.....OCPCCCCCCCCPCO...',
+    '..OOO.OCCCCPCCCCCO....',
+    '.OCCCO.OLLLLLLLLLO....',
     '.OCLCCOLLLLLLLLLCCO...',
     '.OCSCCOLLLLLLLLCCCO...',
     '..OCCCCCLLLLLLCCCCO...',
@@ -636,16 +637,16 @@ const Map<_MilliePose, List<String>> _kMillieSprites = {
   _MilliePose.walk1: [
     '......................',
     '......................',
-    '.........OO....OO.....',
-    '........OEOO..OOEO....',
-    '........OECOOOOCEO....',
-    '.......OCCCSCSCCCCO...',
-    '......OCCCCCCCCCCCCO..',
-    '..OO..OCCCWKCCWKCCCO..',
-    '.OCCO.OCCCAKCCAKCCCO..',
-    '.OCLCO.OCCCCPPCCCCO...',
-    '.OCSCCOOLLLLLLLLLO....',
-    '..OCCCCCCLLLLLLLCO....',
+    '........OO....OO......',
+    '.......OEOO..OOEO.....',
+    '.......OECOOOOCEO.....',
+    '......OCCCSCSCCCCO....',
+    '......OCCYYCCCYYCCCO..',
+    '..OO..OCYKKYCYKKYCCO..',
+    '.OCCO.OCYKKYCYKKYCCO..',
+    '.OCLCOOCYKKYCYKKYCCO..',
+    '.OCSCCOOCYYCPCYYCCO...',
+    '..OCCCCOLLLLLLLLLO....',
     '...OCCCCCCLLLLLCCO....',
     '....OCCCCCCCCCCCO.....',
     '....OCCCCCCCCCCCO.....',
@@ -659,16 +660,16 @@ const Map<_MilliePose, List<String>> _kMillieSprites = {
     '......................',
     '......................',
     '......................',
-    '.........OO....OO.....',
-    '........OEOO..OOEO....',
-    '........OECOOOOCEO....',
-    '.......OCCCSCSCCCCO...',
-    '.OO...OCCCCCCCCCCCCO..',
-    'OCCO..OCCCWKCCWKCCCO..',
-    'OCLCO.OCCCAKCCAKCCCO..',
-    '.OCSCCOOCCCCPPCCCCO...',
-    '..OCCCCOLLLLLLLLLO....',
-    '...OCCCCCCLLLLLLCO....',
+    '........OO....OO......',
+    '.......OEOO..OOEO.....',
+    '.......OECOOOOCEO.....',
+    '......OCCCSCSCCCCO....',
+    '.OO...OCCYYCCCYYCCCO..',
+    'OCCO..OCYKKYCYKKYCCO..',
+    'OCLCO.OCYKKYCYKKYCCO..',
+    '.OCSCCOCYKKYCYKKYCCO..',
+    '..OCCCCOCYYCPCYYCCO...',
+    '...OCCCCOLLLLLLLLCO...',
     '....OCCCCCCCCCCCO.....',
     '....OCCCCCCCCCCCO.....',
     '.....OOCOO..OOCOO.....',
@@ -724,15 +725,15 @@ const Map<_MilliePose, List<String>> _kMillieSprites = {
   _MilliePose.carried: [
     '......................',
     '......................',
-    '........OO....OO......',
-    '.......OEOO..OOEO.....',
-    '.......OECOOOOCEO.....',
-    '......OCCCSCSCCCCO....',
-    '.....OCCCCCCCCCCCCO...',
-    '.....OCCCWKCCWKCCCO...',
-    '.....OCCCAKCCAKCCCO...',
-    '......OCCCCPPCCCCO....',
-    '.......OLLLLLLLLLO....',
+    '.......OO....OO.......',
+    '......OEOO..OOEO......',
+    '......OECOOOOCEO......',
+    '.....OCCCSCSCCCCO.....',
+    '.....OCCYYCCCYYCCCO...',
+    '.....OCYKKYCYKKYCCO...',
+    '.....OCYKKYCYKKYCCO...',
+    '.....OCYKKYCYKKYCCO...',
+    '......OCYYCPCYYCCO....',
     '......OOLLLLLLLLLOO...',
     '.....OCCLLLLLLLLLCCO..',
     '.....OCSCLLLLLLLCSCO..',
@@ -782,10 +783,9 @@ class _MillieSpritePainter extends CustomPainter {
     'L': Color(0xFFFFF3E2),
     'S': Color(0xFFC89B6E),
     'E': Color(0xFFE8A89A),
-    'A': Color(0xFFD48C28),
-    'K': Color(0xFF261710),
-    'W': Color(0xFFFFFDF9),
-    'P': Color(0xFFD6837E),
+    'Y': Color(0xFFFCE07E),
+    'K': Color(0xFF1A100B),
+    'P': Color(0xFFE87A86),
     'G': Color(0xFFF5A623),
   };
 
@@ -798,13 +798,60 @@ class _MillieSpritePainter extends CustomPainter {
     final pxH = size.height / rowCount;
 
     final paint = Paint()..isAntiAlias = false;
+
+    // Pass 1: body, fur, outline, ears, nose, and closed lashes.
     for (var r = 0; r < rows.length; r++) {
       final line = rows[r];
       for (var c = 0; c < line.length; c++) {
         final ch = line[c];
+        if (ch == 'Y') continue;
         final color = _palette[ch];
         if (color == null) continue;
         paint.color = color;
+        canvas.drawRect(
+          Rect.fromLTWH(c * pxW, r * pxH, pxW + 0.4, pxH + 0.4),
+          paint,
+        );
+      }
+    }
+
+    // Pass 2: crisp dark eyeliner around the outer edge of Tutong-style ringed
+    // eyes so the bright yellow iris never blends into Millie's cream fur.
+    final padX = pxW * 0.42;
+    final padY = pxH * 0.42;
+    paint.color = const Color(0xFF3A2318);
+    for (var r = 0; r < rows.length; r++) {
+      final line = rows[r];
+      for (var c = 0; c < line.length; c++) {
+        if (line[c] != 'Y') continue;
+        canvas.drawRect(
+          Rect.fromLTWH(
+            c * pxW - padX,
+            r * pxH - padY,
+            pxW + padX * 2,
+            pxH + padY * 2,
+          ),
+          paint,
+        );
+      }
+    }
+
+    // Pass 3: crisp yellow eye rings & dark pupils on top of the eyeliner.
+    for (var r = 0; r < rows.length; r++) {
+      final line = rows[r];
+      for (var c = 0; c < line.length; c++) {
+        final ch = line[c];
+        if (ch != 'Y' && ch != 'K') continue;
+        if (ch == 'K') {
+          // Only re-draw pupils that belong to open ringed eyes.
+          final hasRingNeighbor =
+              (c > 0 && line[c - 1] == 'Y') ||
+              (c + 1 < line.length && line[c + 1] == 'Y') ||
+              (r > 0 && rows[r - 1][c] == 'Y') ||
+              (r + 1 < rows.length && rows[r + 1][c] == 'Y');
+          if (!hasRingNeighbor) continue;
+        }
+        paint.color = _palette[ch]!;
         canvas.drawRect(
           Rect.fromLTWH(c * pxW, r * pxH, pxW + 0.4, pxH + 0.4),
           paint,
@@ -821,7 +868,7 @@ class _MillieSpritePainter extends CustomPainter {
       ];
       final startCol = pose == _MilliePose.sleep || pose == _MilliePose.sleep2
           ? 12
-          : 10;
+          : 9;
       final startRow = pose == _MilliePose.sleep || pose == _MilliePose.sleep2
           ? 5
           : 1;
