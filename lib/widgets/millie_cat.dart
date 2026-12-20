@@ -22,6 +22,7 @@ enum _MilliePose {
   sleep,
   sleep2,
   carried,
+  carriedAngry,
   stretch,
 }
 
@@ -279,12 +280,17 @@ class _MillieCatOverlayState extends State<MillieCatOverlay>
 
   void _onDragStart(DragStartDetails details) {
     _behavior = _MillieBehavior.carried;
-    _pose = _MilliePose.carried;
     _zooming = false;
     _vy = 0;
     _lastDragDx = 0;
-    _annoyance = (_annoyance + 14).clamp(0.0, 100.0);
-    _say('Hey. Put me down. Right now.', durationMs: 2600);
+    _annoyance = (_annoyance + 16).clamp(0.0, 100.0);
+    _pose = _annoyance >= 38 ? _MilliePose.carriedAngry : _MilliePose.carried;
+    _say(
+      _annoyance >= 38
+          ? '*hiss!* Put me down RIGHT NOW!!'
+          : 'Hey. Put me down. Right now.',
+      durationMs: 2600,
+    );
     setState(() {});
   }
 
@@ -297,6 +303,10 @@ class _MillieCatOverlayState extends State<MillieCatOverlay>
       if (_annoyance >= 75) {
         _triggerHiss('Stop shaking me!! *hiss!*');
         return;
+      }
+      if (_annoyance >= 38 && _pose != _MilliePose.carriedAngry) {
+        _pose = _MilliePose.carriedAngry;
+        _say('Quit shaking me!!', durationMs: 2200);
       }
     }
     if (dx.abs() > 2.5) _lastDragDx = dx;
@@ -336,9 +346,11 @@ class _MillieCatOverlayState extends State<MillieCatOverlay>
     if (_dismissed) return;
 
     if (_behavior == _MillieBehavior.carried) {
-      _annoyance = (_annoyance + 14 * dt).clamp(0.0, 100.0);
-      if (_annoyance >= 85) {
+      _annoyance = (_annoyance + 16 * dt).clamp(0.0, 100.0);
+      if (_annoyance >= 80) {
         _triggerHiss('Put me down!! Too long!');
+      } else if (_annoyance >= 38 && _pose != _MilliePose.carriedAngry) {
+        setState(() => _pose = _MilliePose.carriedAngry);
       }
       return;
     }
@@ -496,13 +508,29 @@ class _MillieCatOverlayState extends State<MillieCatOverlay>
                     ),
                     boxShadow: AppShadows.md,
                   ),
-                  child: Text(
-                    _speech!,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: AppColors.text,
-                          fontSize: 11.5,
-                          height: 1.3,
-                        ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'MILLIE',
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                              color: AppColors.muted,
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 1.1,
+                            ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        _speech!,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              color: AppColors.text,
+                              fontSize: 11.5,
+                              height: 1.3,
+                            ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -665,6 +693,7 @@ class _MillieSheetSprite extends StatelessWidget {
     _MilliePose.sleep2: (3, 2),
     _MilliePose.grumpy: (0, 3),
     _MilliePose.hiss: (1, 3),
+    _MilliePose.carriedAngry: (2, 3),
   };
 
   @override
@@ -678,7 +707,8 @@ class _MillieSheetSprite extends StatelessWidget {
         final (crownLeft, crownTop) = switch (pose) {
           _MilliePose.walk1 || _MilliePose.walk3 => (w * 0.22, h * 0.05),
           _MilliePose.walk2 || _MilliePose.walk4 => (w * 0.22, h * 0.02),
-          _MilliePose.carried => (w * 0.25, h * 0.02),
+          _MilliePose.carried || _MilliePose.carriedAngry => (w * 0.25, h * 0.02),
+          _MilliePose.hiss => (w * 0.28, h * 0.02),
           _MilliePose.stretch => (w * 0.21, h * 0.34),
           _MilliePose.sleep || _MilliePose.sleep2 => (w * 0.21, h * 0.34),
           _ => (w * 0.25, h * 0.05),
@@ -699,7 +729,7 @@ class _MillieSheetSprite extends StatelessWidget {
                       width: w * _cols,
                       height: h * _rows,
                       child: Image.asset(
-                        'assets/images/millie_sprites_v5.png',
+                        'assets/images/millie_sprites_v6.png',
                         fit: BoxFit.fill,
                         filterQuality: FilterQuality.none,
                         gaplessPlayback: true,
