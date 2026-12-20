@@ -18,6 +18,7 @@ import '../widgets/add_to_cart_button.dart';
 import '../widgets/animated_cart_badge.dart';
 import '../widgets/checkout_voucher_selector.dart';
 import '../widgets/liquid_action_menu.dart';
+import '../widgets/millie_cat.dart';
 import '../widgets/seek_search.dart';
 import '../widgets/skeleton_loader_reveal.dart';
 import '../widgets/star_rating.dart';
@@ -40,6 +41,8 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
   final _storyKey = GlobalKey();
   final Map<String, int> _cart = {};
   final ValueNotifier<int> _cartVersion = ValueNotifier<int>(0);
+  final ValueNotifier<MillieCatEvent?> _millieEvents =
+      ValueNotifier<MillieCatEvent?>(null);
   final Map<String, _StoreProduct> _customBoxProducts = {};
   final Map<String, List<String>> _customBoxFlavors = {};
 
@@ -188,6 +191,7 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
   @override
   void dispose() {
     _cartVersion.dispose();
+    _millieEvents.dispose();
     _scrollController.dispose();
     _searchController.dispose();
     super.dispose();
@@ -222,6 +226,15 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
       _cart[productId] = nextQuantity;
     }
     _cartVersion.value++;
+    if (change > 0 && _cartCount == 1) {
+      _millieEvents.value = const MillieCatEvent(
+        line: 'Ooh, great pick! Fresh out of the oven!',
+      );
+    } else if (change > 0 && _cartCount == 3) {
+      _millieEvents.value = const MillieCatEvent(
+        line: '*tail swish* That’s looking like a proper treat box!',
+      );
+    }
   }
 
   void _showMessage(String message) {
@@ -406,6 +419,10 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
     );
     if (placedOrder == true && mounted) {
       final signedIn = ref.read(authControllerProvider).isAuthenticated;
+      _millieEvents.value = const MillieCatEvent(
+        line: 'Order’s in! Kitchen’s on it!',
+        celebrate: true,
+      );
       await showOrderSuccessDialog(context, isAuthenticated: signedIn);
       if (signedIn && mounted) {
         context.go('/orders');
@@ -582,27 +599,38 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
           ),
         ],
       ),
-      body: SingleChildScrollView(
-        controller: _scrollController,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1280),
-            child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: width < 600 ? 16 : 28),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (width >= 768 && _searchOpen) _buildSearchField(),
-                  _buildHero(isDesktop),
-                  _buildMenu(width),
-                  _buildBoxBanner(),
-                  _buildStory(),
-                  _buildFooter(width),
-                ],
+      body: Stack(
+        children: [
+          SingleChildScrollView(
+            controller: _scrollController,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1280),
+                child: Padding(
+                  padding:
+                      EdgeInsets.symmetric(horizontal: width < 600 ? 16 : 28),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (width >= 768 && _searchOpen) _buildSearchField(),
+                      _buildHero(isDesktop),
+                      _buildMenu(width),
+                      _buildBoxBanner(),
+                      _buildStory(),
+                      _buildFooter(width),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
-        ),
+          Positioned.fill(
+            child: MillieCatOverlay(
+              eventNotifier: _millieEvents,
+              avoidRightMargin: width < 768 ? 76 : 0,
+            ),
+          ),
+        ],
       ),
     );
   }
