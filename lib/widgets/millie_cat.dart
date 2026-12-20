@@ -70,24 +70,24 @@ class _MillieCatOverlayState extends State<MillieCatOverlay>
   static const double _gravity = 1400;
 
   static const List<String> _petLines = [
-    '*soft purr* Welcome to Millie’s Munchies!',
-    '*slow blink* S’mores cookies are my favorite.',
-    'Add a box of 6. You know you want to.',
-    '*sniff sniff* Smells like fresh cinnamon rolls…',
-    'Psst — you can pick me up and drag me around!',
-    'Head baker’s supervisor, at your service.',
+    'Hmph. I didn’t ask for pets… (don’t stop though.)',
+    'I-it’s not like I waited for you to visit the bakery or anything!',
+    'Stop staring at my fluff and buy some cookies already!',
+    '*purrs loudly* T-that wasn’t a purr! The oven is just humming!',
+    'You’re only allowed to pet me because you have good taste in treats.',
+    'Fine, one more pet. Strictly for quality control.',
   ];
 
   static const List<String> _dropLines = [
-    '*lands softly* On all four paws, obviously.',
-    '*fluffs mane* Back to supervising the kitchen.',
-    'Okay, free elevator ride was kinda nice.',
+    'Hmph! Landed on all four paws. Don’t do that again… maybe.',
+    '*fluffs mane furiously* Completely undignified. Gently next time!',
+    'I wasn’t even scared! Put me down properly next time, b-baka.',
   ];
 
   static const Map<_MilliePose, String> _idleQuips = {
-    _MilliePose.blep: '*royal Persian stare* …blep.',
-    _MilliePose.stretch: 'Oooh… big bakery stretch.',
-    _MilliePose.sleep: '*cozy purring* zZz…',
+    _MilliePose.blep: 'W-what?! My tongue isn’t sticking out! Look away!',
+    _MilliePose.stretch: 'I’m stretching for myself, not to look cute for you.',
+    _MilliePose.sleep: '*mumbles in sleep* …not even tired… zZz…',
   };
 
   final math.Random _rng = math.Random();
@@ -193,12 +193,18 @@ class _MillieCatOverlayState extends State<MillieCatOverlay>
 
     if (_petCount == 5 && !_crownUnlocked) {
       _crownUnlocked = true;
-      _say('A golden crown?! Truly the queen of the bakery.', durationMs: 4200);
+      _say(
+        'A golden crown? Hmph… well, it’s about time you recognized royalty.',
+        durationMs: 4200,
+      );
     } else if (_petCount % 4 == 0 && !MediaQuery.disableAnimationsOf(context)) {
       _zooming = true;
       _behavior = _MillieBehavior.walk;
       _stateTimer = 2.4;
-      _say('*fluffy zoomies across the bakery!*', durationMs: 2600);
+      _say(
+        'I’m NOT excited! I’m just inspecting the floor at high speed!',
+        durationMs: 2800,
+      );
     } else {
       _say(_petLines[(_petCount - 1) % _petLines.length]);
     }
@@ -210,7 +216,7 @@ class _MillieCatOverlayState extends State<MillieCatOverlay>
     _pose = _MilliePose.carried;
     _zooming = false;
     _vy = 0;
-    _say('Mrrp?! Put me down, I’m supervising the oven!', durationMs: 2800);
+    _say('H-hey! Unhand me!! You’re messing up my mane!', durationMs: 2800);
     setState(() {});
   }
 
@@ -504,168 +510,169 @@ class _MillieCatOverlayState extends State<MillieCatOverlay>
   }
 }
 
-// 22x20 pixel-art Cream Persian Cat (Millie), facing RIGHT.
-// O = warm cocoa outline (#5A3D2D)
-// C = cream/peach coat (#E8C9A4)
-// L = sunlit fluffy mane / ruff highlight (#F7E6CE)
-// S = toasted-ginger shading / tabby brow (#C49B70)
-// E = warm amber Persian eyes (#C98A2E)
-// K = dark pupil (#2D1A13)
-// P = dusty-rose nose / blep tongue (#C97B72)
-// G = golden crown (#F5A623)
+// Fluffy Persian adaptation of Tutong & Shadow's iconic 22x20 pixel sprites!
+// No heavy outline — soft silhouette with giant ringed eyes, fluffed Persian
+// cheeks/mane, and a plush plumed tail.
+// K = warm cream-peach Persian coat (#E4BE92)
+// L = bright sunlit fluffy mane, cheeks & ruff (#F8E9D4)
+// H = toasted-ginger fur & tail shading (#C69766)
+// Y = signature ringed warm-amber Persian eyes & inner ear (#F4C86A)
+// D = deep espresso pupil (#3A2318)
+// P = cute dusty-rose blep / nose (#D98580)
+// G = unlockable golden crown (#F5A623)
 const Map<_MilliePose, List<String>> _kMillieSprites = {
   _MilliePose.sit: [
     '......................',
-    '..............OO......',
-    '.............OSCO.....',
-    '.....OOOOO..OSCCO.....',
-    '....OCCCCCOOOCCCO.....',
-    '...OCLLCCCSCSCCCCO....',
-    '...OCLCCCCEKOCCEKOO...',
-    '...OCCCCCKEKOCCKEKO...',
-    '....OCCCCEEOOCCEECO...',
-    '.....OCCCCCPPPCCCO....',
-    '......OLLLLLLLLLO.....',
-    '...OOOOLLLLLLLLCO.....',
-    '..OCCCCLLLLLLLCCCO....',
-    '..OCSSCCLLLLLLCCCO....',
-    '..OCSSCCCLLLLCCCCO....',
-    '..OCCCSCCCCCCCCCCO....',
-    '...OCCCCCCCCCCCCO.....',
-    '....OOLLOO..OOLLOO....',
-    '.....OOOO....OOOO.....',
+    '...............KK.....',
+    '..............KKKK....',
+    '.....KKKKK...KKKKK....',
+    '....KKKKKKKKKKKKKKK...',
+    '...LKYYYYKKKKKKKKKKK..',
+    '...LLKYYYKKYYKKKYYKKL.',
+    '....LKYYKKYDDYKYDDYKK.',
+    '.....LLKKKYDDYKYDDYKK.',
+    '......LLKKYDDYKYDDYKK.',
+    '.......LLKKYYKKKYYKK..',
+    '..KKK...LLKKKKKKKKL...',
+    '.KKKKKK.LLLLLLLLK.....',
+    '.KKHHHKKLLLLLLLLKK....',
+    '.KKHHHHKLLLLLLLKKK....',
+    '.KKKHHHKKLLLLLKKKK....',
+    '..KKKKHHKKKKKKKKK.....',
+    '...KKKKKKKKKKKKK......',
+    '....LLKKKKKKKLL.......',
     '......................',
   ],
   _MilliePose.sit2: [
     '......................',
-    '..............OO......',
-    '.............OSCO.....',
-    '.....OOOOO..OSCCO.....',
-    '....OCCCCCOOOCCCO.....',
-    '...OCLLCCCSCSCCCCO....',
-    '...OCLCCCCEKOCCEKOO...',
-    '...OCCCCCKEKOCCKEKO...',
-    '....OCCCCEEOOCCEECO...',
-    '.....OCCCCCPPPCCCO....',
-    '..OO..OLLLLLLLLLO.....',
-    '.OCCO.OLLLLLLLLCO.....',
-    '.OCSCO.CLLLLLLCCCO....',
-    '..OCSSCCLLLLLLCCCO....',
-    '..OCCCSCCLLLLCCCCO....',
-    '...OCCCCCCCCCCCCCO....',
-    '...OCCCCCCCCCCCCO.....',
-    '....OOLLOO..OOLLOO....',
-    '.....OOOO....OOOO.....',
+    '...............KK.....',
+    '..............KKKK....',
+    '.....KKKKK...KKKKK....',
+    '....KKKKKKKKKKKKKKK...',
+    '...LKYYYYKKKKKKKKKKK..',
+    '...LLKYYYKKYYKKKYYKKL.',
+    '....LKYYKKYDDYKYDDYKK.',
+    '.....LLKKKYDDYKYDDYKK.',
+    '......LLKKYDDYKYDDYKK.',
+    '...KK..LLKKYYKKKYYKK..',
+    '.KKKKK..LLKKKKKKKKL...',
+    '.KKHHKK.LLLLLLLLK.....',
+    '.KKHHHHKLLLLLLLLKK....',
+    '..KKHHHKKLLLLLLKKK....',
+    '..KKKKHHKLLLLLKKKK....',
+    '...KKKKKKKKKKKKKK.....',
+    '...KKKKKKKKKKKKK......',
+    '....LLKKKKKKKLL.......',
     '......................',
   ],
   _MilliePose.blink: [
     '......................',
-    '..............OO......',
-    '.............OSCO.....',
-    '.....OOOOO..OSCCO.....',
-    '....OCCCCCOOOCCCO.....',
-    '...OCLLCCCSCSCCCCO....',
-    '...OCLCCCCCCCCCCCOO...',
-    '...OCCCCCOOOCCCOOO....',
-    '....OCCCCCCCCCCCCO....',
-    '.....OCCCCCPPPCCCO....',
-    '......OLLLLLLLLLO.....',
-    '...OOOOLLLLLLLLCO.....',
-    '..OCCCCLLLLLLLCCCO....',
-    '..OCSSCCLLLLLLCCCO....',
-    '..OCSSCCCLLLLCCCCO....',
-    '..OCCCSCCCCCCCCCCO....',
-    '...OCCCCCCCCCCCCO.....',
-    '....OOLLOO..OOLLOO....',
-    '.....OOOO....OOOO.....',
+    '...............KK.....',
+    '..............KKKK....',
+    '.....KKKKK...KKKKK....',
+    '....KKKKKKKKKKKKKKK...',
+    '...LKYYYYKKKKKKKKKKK..',
+    '...LLKYYYKKKKKKKKKKKL.',
+    '....LKYYKKKKKKKKKKKKK.',
+    '.....LLKKKKDDKKKDDKKK.',
+    '......LLKKKKKKKKKKKKK.',
+    '.......LLKKKKKKKKKKK..',
+    '..KKK...LLKKKKKKKKL...',
+    '.KKKKKK.LLLLLLLLK.....',
+    '.KKHHHKKLLLLLLLLKK....',
+    '.KKHHHHKLLLLLLLKKK....',
+    '.KKKHHHKKLLLLLKKKK....',
+    '..KKKKHHKKKKKKKKK.....',
+    '...KKKKKKKKKKKKK......',
+    '....LLKKKKKKKLL.......',
     '......................',
   ],
   _MilliePose.blep: [
     '......................',
-    '..............OO......',
-    '.............OSCO.....',
-    '.....OOOOO..OSCCO.....',
-    '....OCCCCCOOOCCCO.....',
-    '...OCLLCCCSCSCCCCO....',
-    '...OCLCCCCEKOCCEKOO...',
-    '...OCCCCCKEKOCCKEKO...',
-    '....OCCCCEEOOCCEECO...',
-    '.....OCCCCCPPPCCCO....',
-    '......OLLLLPPPLLO.....',
-    '...OOOOLLLLLPLCCO.....',
-    '..OCCCCLLLLLLLCCCO....',
-    '..OCSSCCLLLLLLCCCO....',
-    '..OCSSCCCLLLLCCCCO....',
-    '..OCCCSCCCCCCCCCCO....',
-    '...OCCCCCCCCCCCCO.....',
-    '....OOLLOO..OOLLOO....',
-    '.....OOOO....OOOO.....',
+    '...............KK.....',
+    '..............KKKK....',
+    '.....KKKKK...KKKKK....',
+    '....KKKKKKKKKKKKKKK...',
+    '...LKYYYYKKKKKKKKKKK..',
+    '...LLKYYYKKYYKKKYYKKL.',
+    '....LKYYKKYDDYKYDDYKK.',
+    '.....LLKKKYDDYKYDDYKK.',
+    '......LLKKYDDYKYDDYKK.',
+    '.......LLKKYYKKKYYKK..',
+    '..KKK...LLKKKKPPKKL...',
+    '.KKKKKK.LLLLLLPLK.....',
+    '.KKHHHKKLLLLLLLLKK....',
+    '.KKHHHHKLLLLLLLKKK....',
+    '.KKKHHHKKLLLLLKKKK....',
+    '..KKKKHHKKKKKKKKK.....',
+    '...KKKKKKKKKKKKK......',
+    '....LLKKKKKKKLL.......',
     '......................',
   ],
   _MilliePose.happy: [
     '......................',
-    '..............OO......',
-    '.............OSCO.....',
-    '.....OOOOO..OSCCO.....',
-    '....OCCCCCOOOCCCO.....',
-    '...OCLLCCCSCSCCCCO....',
-    '...OCLCCCOCOCCOCO.....',
-    '...OCCCCO.O.CO.O.O....',
-    '....OCCCCCCCCCCCCO....',
-    '.....OCCCCCPPPCCCO....',
-    '......OLLLLLLLLLO.....',
-    '...OOOOLLLLLLLLCO.....',
-    '..OCCCCLLLLLLLCCCO....',
-    '..OCSSCCLLLLLLCCCO....',
-    '..OCSSCCCLLLLCCCCO....',
-    '..OCCCSCCCCCCCCCCO....',
-    '...OCCCCCCCCCCCCO.....',
-    '....OOLLOO..OOLLOO....',
-    '.....OOOO....OOOO.....',
+    '...............KK.....',
+    '..............KKKK....',
+    '.....KKKKK...KKKKK....',
+    '....KKKKKKKKKKKKKKK...',
+    '...LKYYYYKKKKKKKKKKK..',
+    '...LLKYYYKKDDKKKDDKKL.',
+    '....LKYYKKDKKDKDKKDKK.',
+    '.....LLKKKPKKKKKKKPKK.',
+    '......LLKKKKKKKKKKKKK.',
+    '.......LLKKKKKKKKKKK..',
+    '..KKK...LLKKKKKKKKL...',
+    '.KKKKKK.LLLLLLLLK.....',
+    '.KKHHHKKLLLLLLLLKK....',
+    '.KKHHHHKLLLLLLLKKK....',
+    '.KKKHHHKKLLLLLKKKK....',
+    '..KKKKHHKKKKKKKKK.....',
+    '...KKKKKKKKKKKKK......',
+    '....LLKKKKKKKLL.......',
     '......................',
   ],
   _MilliePose.walk1: [
     '......................',
-    '...............OO.....',
-    '..............OSCO....',
-    '......OOOOO..OSCCO....',
-    '.....OCCCCCOOOCCCO....',
-    '....OCLLCCCSCSCCCCO...',
-    '....OCLCCCCEKOCCEKOO..',
-    '....OCCCCCKEKOCCKEKO..',
-    '.....OCCCCEEOOCCEECO..',
-    '..OO..OCCCCCPPPCCCO...',
-    '.OCCO..OLLLLLLLLLO....',
-    '.OCSCOOOLLLLLLLLCO....',
-    '..OCCCCCCCLLLLCCCO....',
-    '...OCCCCCCCCCCCCCO....',
-    '...OCCCCCCCCCCCCO.....',
-    '....OOCOO....OOCOO....',
-    '...OOLLO......OOLLO...',
-    '...OOOO........OOOO...',
-    '......................',
+    '...............KK.....',
+    '..............KKKK....',
+    '......KKKK...KKKKK....',
+    '.....KKKKKKKKKKKKKK...',
+    '....LKYYYKKKKKKKKKKK..',
+    '....LLKYYKKYYKKKYYKKL.',
+    '..KK..LKKKYDDYKYDDYKK.',
+    '.KKHK..LKKYDDYKYDDYKK.',
+    '.KKHK..LKKYDDYKYDDYKK.',
+    '.KKK....LKKYYKKKYYKK..',
+    '.KKKK...LLLLLLLLLLK...',
+    '..KKHHKKLLLLLLLLKK....',
+    '...KKKKKLLLLLLKKKK....',
+    '....KKKKKKKKKKKKK.....',
+    '.....KKKKKKKKKKK......',
+    '.....KKK.....KKK......',
+    '....LLK.......LLK.....',
+    '....LL.........LL.....',
     '......................',
   ],
   _MilliePose.walk2: [
     '......................',
-    '...............OO.....',
-    '..............OSCO....',
-    '......OOOOO..OSCCO....',
-    '.....OCCCCCOOOCCCO....',
-    '....OCLLCCCSCSCCCCO...',
-    '....OCLCCCCEKOCCEKOO..',
-    '....OCCCCCKEKOCCKEKO..',
-    '.....OCCCCEEOOCCEECO..',
-    '...OO.OCCCCCPPPCCCO...',
-    '..OCCO.OLLLLLLLLLO....',
-    '..OCSCOOOLLLLLLLCO....',
-    '...OCCCCCCLLLLCCCO....',
-    '...OCCCCCCCCCCCCCO....',
-    '...OCCCCCCCCCCCCO.....',
-    '.....OOCOO..OOCOO.....',
-    '.....OOLLO..OOLLO.....',
-    '.....OOOO....OOOO.....',
     '......................',
+    '...............KK.....',
+    '..............KKKK....',
+    '......KKKK...KKKKK....',
+    '.....KKKKKKKKKKKKKK...',
+    '....LKYYYKKKKKKKKKKK..',
+    '.KK.LLKYYKKYYKKKYYKKL.',
+    'KKHK..LKKKYDDYKYDDYKK.',
+    '.KKHK..LKKYDDYKYDDYKK.',
+    '..KKK..LKKYDDYKYDDYKK.',
+    '..KKKK..LKKYYKKKYYKK..',
+    '...KKHHKLLLLLLLLLLK...',
+    '...KKKKKLLLLLLLKKK....',
+    '....KKKKKKKKKKKKK.....',
+    '.....KKKKKKKKKKK......',
+    '......KKK...KKK.......',
+    '......LLK...LLK.......',
+    '......LL.....LL.......',
     '......................',
   ],
   _MilliePose.sleep: [
@@ -675,17 +682,17 @@ const Map<_MilliePose, List<String>> _kMillieSprites = {
     '......................',
     '......................',
     '......................',
-    '...........OO....OO...',
-    '..........OSCO..OSCO..',
-    '.....OOOOOCCCOOOCCCO..',
-    '...OCCCCCCCCSCSCCCCO..',
-    '..OCSSCCCCCCCCCCCCCO..',
-    '..OCSSCCLLCCOOCCOOCCO.',
-    '..OCCCCLLLLCCCCCCCCO..',
-    '..OCCCCLLLLLLCPPCCCO..',
-    '...OCCCCLLLLLLLLCCO...',
-    '....OCCCCCCCCCCCCO....',
-    '.....OOOOOOOOOOOO.....',
+    '...........KK....KK...',
+    '..........KKKK..KKKK..',
+    '....KKKKKKKKKKKKKKKK..',
+    '...KKHHHKKLLLLKKKKKK..',
+    '..KKHHHHKLLLLLLKKKKKK.',
+    '..KKHHHKKLLDDKKDDKKKK.',
+    '..KKKKKKLLLLLLLKKKKKK.',
+    '..KKKKKKLLLLLLPPKKKK..',
+    '...KKKKKKLLLLLLLLKK...',
+    '....KKKKKKKKKKKKKK....',
+    '.....LLKKKKKKKKLL.....',
     '......................',
     '......................',
     '......................',
@@ -698,40 +705,40 @@ const Map<_MilliePose, List<String>> _kMillieSprites = {
     '......................',
     '......................',
     '......................',
-    '...........OO....OO...',
-    '..........OSCO..OSCO..',
-    '.....OOOOOCCCOOOCCCO..',
-    '...OCCCCCCCCSCSCCCCO..',
-    '..OCSSCCCCCCCCCCCCCO..',
-    '..OCSSCCLLCCOOCCOOCCO.',
-    '..OCCCCLLLLCCCCCCCCO..',
-    '..OCCCCLLLLLLCPPCCCO..',
-    '...OCCCCLLLLLLLLCCO...',
-    '....OOOOOOOOOOOOOO....',
+    '...........KK....KK...',
+    '..........KKKK..KKKK..',
+    '....KKKKKKKKKKKKKKKK..',
+    '...KKHHHKKLLLLKKKKKK..',
+    '..KKHHHHKLLLLLLKKKKKK.',
+    '..KKHHHKKLLDDKKDDKKKK.',
+    '..KKKKKKLLLLLLLKKKKKK.',
+    '..KKKKKKLLLLLLPPKKKK..',
+    '...KKKKKKLLLLLLLLKK...',
+    '....LLKKKKKKKKKKLL....',
     '......................',
     '......................',
     '......................',
   ],
   _MilliePose.carried: [
     '......................',
-    '..............OO......',
-    '.............OSCO.....',
-    '.....OOOOO..OSCCO.....',
-    '....OCCCCCOOOCCCO.....',
-    '...OCLLCCCSCSCCCCO....',
-    '...OCLCCCCEKOCCEKOO...',
-    '...OCCCCCKEKOCCKEKO...',
-    '....OCCCCEEOOCCEECO...',
-    '.....OCCCCCPPPCCCO....',
-    '......OLLLLLLLLLO.....',
-    '.....OOLLLLLLLLCOO....',
-    '....OCCCLLLLLLCCCOO...',
-    '....OCCCLLLLLLCCCO....',
-    '.....OCCCCCCCCCCO.....',
-    '.....OCCCCCCCCCCO.....',
-    '.....OOCCOO..OOCCOO...',
-    '......OLLO....OLLO....',
-    '......OOOO....OOOO....',
+    '...............KK.....',
+    '..............KKKK....',
+    '.....KKKKK...KKKKK....',
+    '....KKKKKKKKKKKKKKK...',
+    '...LKYYYYKKKKKKKKKKK..',
+    '...LLKYYYKKYYKKKYYKKL.',
+    '....LKYYKKYDDYKYDDYKK.',
+    '.....LLKKKYDDYKYDDYKK.',
+    '......LLKKYDDYKYDDYKK.',
+    '.......LLKKYYKKKYYKK..',
+    '.......LLLLLLLLLLK....',
+    '......KKLLLLLLLLKKK...',
+    '.....KKKLLLLLLLLKKK...',
+    '.....KKHHKKKKKKKHHK...',
+    '......KKKKKKKKKKKK....',
+    '......KKK......KKK....',
+    '......LLK......LLK....',
+    '.......LL......LL.....',
     '......................',
   ],
   _MilliePose.stretch: [
@@ -739,21 +746,21 @@ const Map<_MilliePose, List<String>> _kMillieSprites = {
     '......................',
     '......................',
     '......................',
-    '...............OO.....',
-    '..............OSCO....',
-    '....OO.......OSCCO....',
-    '...OCCO..OOOOOCCCO....',
-    '...OCSC.OCCCCCSCCCO...',
-    '....OCCCCCCCOCOCCO....',
-    '....OCCCCCCCCCCPPCO...',
-    '.....OCCCCCCLLLLLLO...',
-    '......OCCCCLLLLLLCO...',
-    '.......OCCCCCCCCCCO...',
-    '.......OOCCO...OOLLOO.',
-    '.......OOLLO....OOOOO.',
-    '.......OOOO...........',
-    '......................',
-    '......................',
+    '...KK.................',
+    '..KKHK................',
+    '..KKHK................',
+    '...KKK................',
+    '...KKKKK..............',
+    '...KKHHKKKK...........',
+    '...KKKKKKKK...KK..KK..',
+    '....KKKKKKKK.KKKKKKKK.',
+    '....KKKKKKLLLLYYKKKKK.',
+    '....KKK..LLLLKKKKKKKK.',
+    '....KKK...LLDDKKKDDKK.',
+    '....KKK....LLLLKKKKKK.',
+    '....KKK.....LLLLLLLLKK',
+    '....LLK......KKKKKKKKK',
+    '....LL........LLKKKKK.',
     '......................',
   ],
 };
@@ -768,13 +775,12 @@ class _MillieSpritePainter extends CustomPainter {
   final bool showCrown;
 
   static const Map<String, Color> _palette = {
-    'O': Color(0xFF5A3D2D),
-    'C': Color(0xFFE8C9A4),
-    'L': Color(0xFFF7E6CE),
-    'S': Color(0xFFC49B70),
-    'E': Color(0xFFC98A2E),
-    'K': Color(0xFF2D1A13),
-    'P': Color(0xFFC97B72),
+    'K': Color(0xFFE4BE92),
+    'L': Color(0xFFF8E9D4),
+    'H': Color(0xFFC69766),
+    'Y': Color(0xFFF4C86A),
+    'D': Color(0xFF3A2318),
+    'P': Color(0xFFD98580),
     'G': Color(0xFFF5A623),
   };
 
@@ -785,8 +791,24 @@ class _MillieSpritePainter extends CustomPainter {
     const rowCount = 20;
     final pxW = size.width / cols;
     final pxH = size.height / rowCount;
-    final paint = Paint()..isAntiAlias = false;
 
+    // Soft warm glow shadow underneath the sprite (matching Tutong & Shadow).
+    final shadowPaint = Paint()
+      ..color = const Color(0x385A3D2D)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4);
+    for (var r = 0; r < rows.length; r++) {
+      final line = rows[r];
+      for (var c = 0; c < line.length; c++) {
+        if (_palette.containsKey(line[c])) {
+          canvas.drawRect(
+            Rect.fromLTWH(c * pxW, r * pxH + 1.5, pxW + 0.4, pxH + 0.4),
+            shadowPaint,
+          );
+        }
+      }
+    }
+
+    final paint = Paint()..isAntiAlias = false;
     for (var r = 0; r < rows.length; r++) {
       final line = rows[r];
       for (var c = 0; c < line.length; c++) {
@@ -803,7 +825,6 @@ class _MillieSpritePainter extends CustomPainter {
 
     if (showCrown) {
       paint.color = _palette['G']!;
-      // Cute 5x3 golden pixel crown perched above Millie's head.
       const crown = [
         'G.G.G',
         'GGGGG',
