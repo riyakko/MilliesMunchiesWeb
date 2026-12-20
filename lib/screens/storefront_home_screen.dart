@@ -423,11 +423,75 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
                     updateDialog(() => pieces = selection.first),
               ),
               const SizedBox(height: AppSpacing.md),
-              Text('Choose flavors',
-                  style: Theme.of(context).textTheme.labelLarge),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Choose flavors',
+                      style: Theme.of(context).textTheme.labelLarge,
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: flavors.length >= pieces
+                          ? const Color(0xFF2E6B47).withValues(alpha: 0.14)
+                          : AppColors.surface,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      flavors.length >= pieces
+                          ? '${flavors.length} / $pieces · Full box!'
+                          : '${flavors.length} / $pieces picked',
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                            color: flavors.length >= pieces
+                                ? const Color(0xFF2E6B47)
+                                : AppColors.accentDark,
+                            fontWeight: FontWeight.w600,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                    ),
+                  ),
+                ],
+              ),
               const SizedBox(height: AppSpacing.xs),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(999),
+                child: SizedBox(
+                  height: 7,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      ColoredBox(
+                        color: AppColors.accent.withValues(alpha: 0.15),
+                      ),
+                      FractionallySizedBox(
+                        alignment: Alignment.centerLeft,
+                        widthFactor: (flavors.length / pieces).clamp(0.0, 1.0),
+                        child: AnimatedContainer(
+                          duration: MediaQuery.disableAnimationsOf(context)
+                              ? Duration.zero
+                              : const Duration(milliseconds: 220),
+                          curve: Curves.easeOutCubic,
+                          decoration: BoxDecoration(
+                            color: flavors.length >= pieces
+                                ? const Color(0xFF2E6B47)
+                                : AppColors.accent,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
               Wrap(
                 spacing: AppSpacing.xs,
+                runSpacing: AppSpacing.xs,
                 children: [
                   for (final flavor in flavorOptions)
                     FilterChip(
@@ -1267,10 +1331,27 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
               ),
             ],
           );
-          final button = GradientButton(
-            icon: Icons.tune_rounded,
+          final button = FilledButton.icon(
             onPressed: _openBoxBuilder,
-            child: const Text('Customize Your Box'),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.card,
+              foregroundColor: AppColors.text,
+              minimumSize: const Size(0, 48),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 22,
+                vertical: 14,
+              ),
+              shape: const StadiumBorder(),
+              elevation: 0,
+            ),
+            icon: const Icon(Icons.tune_rounded, size: 18),
+            label: Text(
+              'Customize Your Box',
+              style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    color: AppColors.text,
+                    fontWeight: FontWeight.w700,
+                  ),
+            ),
           );
           if (stacked) {
             return Column(

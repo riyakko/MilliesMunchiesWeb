@@ -46,7 +46,7 @@ class _CustomerOrdersScreenState extends ConsumerState<CustomerOrdersScreen> {
       body: ContentContainer(
         maxWidth: 900,
         child: ordersAsync.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
+          loading: () => const _OrdersSkeletonList(),
           error: (error, _) => _MessageState(
             icon: Icons.cloud_off_outlined,
             message: friendlyServiceError(error),
@@ -118,6 +118,11 @@ class _OrderCard extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(date, style: AppText.muted),
+            const SizedBox(height: AppSpacing.md),
+            _OrderProgressTracker(
+              status: order.status,
+              isPickup: order.fulfillmentMethod == 'pickup',
+            ),
             const Divider(height: AppSpacing.xl),
             for (final item in order.items)
               Padding(
@@ -125,7 +130,12 @@ class _OrderCard extends StatelessWidget {
                 child: Row(
                   children: [
                     Expanded(child: Text('${item.quantity} × ${item.name}')),
-                    Text(_money(item.total)),
+                    Text(
+                      _money(item.total),
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                    ),
                   ],
                 ),
               ),
@@ -156,7 +166,12 @@ class _OrderCard extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text('Total', style: Theme.of(context).textTheme.titleMedium),
-                Text(_money(order.total), style: AppText.price),
+                Text(
+                  _money(order.total),
+                  style: AppText.price.copyWith(
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
               ],
             ),
           ],
@@ -176,11 +191,259 @@ class _OrderCard extends StatelessWidget {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(label),
-            Text(_money(amount)),
+            Text(label, style: AppText.muted),
+            Text(
+              _money(amount),
+              style: const TextStyle(
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
+            ),
           ],
         ),
       );
+}
+
+class _OrderProgressTracker extends StatelessWidget {
+  const _OrderProgressTracker({
+    required this.status,
+    required this.isPickup,
+  });
+
+  final String status;
+  final bool isPickup;
+
+  int get _stepIndex {
+    final lower = status.trim().toLowerCase();
+    if (lower.contains('cancel')) return -1;
+    if (lower.contains('deliver') ||
+        lower.contains('complete') ||
+        lower.contains('picked')) {
+      return 3;
+    }
+    if (lower.contains('ready') || lower.contains('out for')) return 2;
+    if (lower.contains('bak') ||
+        lower.contains('prepar') ||
+        lower.contains('confirm') ||
+        lower.contains('process')) {
+      return 1;
+    }
+    return 0;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final current = _stepIndex;
+    if (current < 0) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: AppColors.danger.withValues(alpha: 0.08),
+          borderRadius: AppRadius.inputAll,
+        ),
+        child: const Row(
+          children: [
+            Icon(Icons.cancel_outlined, size: 16, color: AppColors.danger),
+            SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'This order was cancelled.',
+                style: TextStyle(color: AppColors.danger, fontSize: 12.5),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final steps = [
+      'Pending',
+      'Baking',
+      isPickup ? 'Ready' : 'On the way',
+      isPickup ? 'Picked up' : 'Delivered',
+    ];
+
+    return Semantics(
+      label: 'Order progress: ${steps[current]} (step ${current + 1} of 4)',
+      child: Row(
+        children: [
+          for (var i = 0; i < steps.length; i++) ...[
+            Expanded(
+              child: Column(
+                crossAxisAlignment: i == 0
+                    ? CrossAxisAlignment.start
+                    : i == steps.length - 1
+                        ? CrossAxisAlignment.end
+                        : CrossAxisAlignment.center,
+                children: [
+                  Row(
+                    children: [
+                      if (i > 0)
+                        Expanded(
+                          child: Container(
+                            height: 2.5,
+                            color: i <= current
+                                ? AppColors.accent
+                                : AppColors.accent.withValues(alpha: 0.16),
+                          ),
+                        ),
+                      Container(
+                        width: 22,
+                        height: 22,
+                        decoration: BoxDecoration(
+                          color: i <= current
+                              ? AppColors.accent
+                              : AppColors.surface,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: i <= current
+                                ? AppColors.accent
+                                : AppColors.accent.withValues(alpha: 0.28),
+                            width: 1.5,
+                          ),
+                        ),
+                        child: Icon(
+                          i < current
+                              ? Icons.check_rounded
+                              : i == current
+                                  ? Icons.circle
+                                  : Icons.circle_outlined,
+                          size: i < current ? 13 : 8,
+                          color: i <= current
+                              ? Colors.white
+                              : AppColors.muted.withValues(alpha: 0.5),
+                        ),
+                      ),
+                      if (i < steps.length - 1)
+                        Expanded(
+                          child: Container(
+                            height: 2.5,
+                            color: i < current
+                                ? AppColors.accent
+                                : AppColors.accent.withValues(alpha: 0.16),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    steps[i],
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          fontSize: 11,
+                          fontWeight:
+                              i == current ? FontWeight.w700 : FontWeight.w500,
+                          color: i <= current ? AppColors.text : AppColors.muted,
+                        ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _OrdersSkeletonList extends StatefulWidget {
+  const _OrdersSkeletonList();
+
+  @override
+  State<_OrdersSkeletonList> createState() => _OrdersSkeletonListState();
+}
+
+class _OrdersSkeletonListState extends State<_OrdersSkeletonList>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1100),
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller.stop();
+    } else if (!_controller.isAnimating) {
+      _controller.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) {
+        final alpha = 0.45 + _controller.value * 0.35;
+        final bar = AppColors.accent.withValues(alpha: alpha * 0.22);
+        return ListView.separated(
+          padding: const EdgeInsets.symmetric(vertical: 24),
+          itemCount: 3,
+          separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.md),
+          itemBuilder: (_, __) => Card(
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      _SkeletonPill(width: 110, height: 18, color: bar),
+                      _SkeletonPill(width: 78, height: 24, color: bar),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  _SkeletonPill(width: 160, height: 12, color: bar),
+                  const SizedBox(height: 18),
+                  _SkeletonPill(width: double.infinity, height: 14, color: bar),
+                  const SizedBox(height: 14),
+                  _SkeletonPill(width: 220, height: 14, color: bar),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _SkeletonPill extends StatelessWidget {
+  const _SkeletonPill({
+    required this.width,
+    required this.height,
+    required this.color,
+  });
+
+  final double width;
+  final double height;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(999),
+      ),
+    );
+  }
 }
 
 class _MessageState extends StatelessWidget {
