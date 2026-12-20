@@ -14,6 +14,7 @@ enum _MilliePose {
   walk1,
   walk2,
   walk3,
+  walk4,
   happy,
   sleep,
   sleep2,
@@ -64,8 +65,8 @@ class MillieCatOverlay extends StatefulWidget {
 
 class _MillieCatOverlayState extends State<MillieCatOverlay>
     with SingleTickerProviderStateMixin {
-  static const double _catWidth = 108;
-  static const double _catHeight = 108;
+  static const double _catWidth = 96;
+  static const double _catHeight = 96;
   static const double _walkSpeed = 62;
   static const double _zoomieSpeed = 155;
   static const double _gravity = 1400;
@@ -294,7 +295,7 @@ class _MillieCatOverlayState extends State<MillieCatOverlay>
         _x = _maxX;
         _facing = -1;
       }
-      final stepInterval = _zooming ? 0.11 : 0.18;
+      final stepInterval = _zooming ? 0.09 : 0.16;
       if (_animTimer >= stepInterval) {
         _animTimer = 0;
         _animFrame = (_animFrame + 1) % 4;
@@ -302,21 +303,23 @@ class _MillieCatOverlayState extends State<MillieCatOverlay>
           0 => _MilliePose.walk1,
           1 => _MilliePose.walk2,
           2 => _MilliePose.walk3,
-          _ => _MilliePose.walk2,
+          _ => _MilliePose.walk4,
         };
       }
       dirty = true;
     } else if (_behavior == _MillieBehavior.sit) {
-      if (_pose == _MilliePose.sit || _pose == _MilliePose.blink) {
-        if (_animTimer >= 1.1) {
-          _animTimer = 0;
-          _animFrame = (_animFrame + 1) % 4;
-          _pose = _animFrame == 3 ? _MilliePose.blink : _MilliePose.sit;
-          dirty = true;
-        }
+      if (_animTimer >= 0.95) {
+        _animTimer = 0;
+        _animFrame = (_animFrame + 1) % 4;
+        _pose = switch (_animFrame) {
+          0 => _MilliePose.sit,
+          1 => _MilliePose.sit2,
+          2 => _MilliePose.sit,
+          _ => _MilliePose.blink,
+        };
+        dirty = true;
       }
     } else if (_behavior == _MillieBehavior.sleep) {
-      // Gentle breathing rhythm without abruptly flipping between curled and belly-up.
       if (_animTimer >= 1.6) {
         _animTimer = 0;
         _animFrame = 1 - _animFrame;
@@ -346,11 +349,11 @@ class _MillieCatOverlayState extends State<MillieCatOverlay>
       _stateTimer = 2.4 + _rng.nextDouble() * 3.0;
     } else if (roll < 0.68) {
       _behavior = _MillieBehavior.sit;
-      _pose = _rng.nextBool() ? _MilliePose.sit : _MilliePose.sit2;
-      _stateTimer = 2.6 + _rng.nextDouble() * 2.8;
+      _pose = _MilliePose.sit;
+      _stateTimer = 2.8 + _rng.nextDouble() * 3.0;
     } else if (roll < 0.80) {
       _behavior = _MillieBehavior.sleep;
-      _pose = _rng.nextBool() ? _MilliePose.sleep : _MilliePose.sleep2;
+      _pose = _MilliePose.sleep;
       _stateTimer = 4.0 + _rng.nextDouble() * 3.0;
     } else if (roll < 0.90) {
       _behavior = _MillieBehavior.blep;
@@ -376,9 +379,9 @@ class _MillieCatOverlayState extends State<MillieCatOverlay>
     final speechLeft =
         (_x - 44).clamp(12.0, math.max(12.0, _viewportWidth - 224)).toDouble();
 
-    final walkBob = _behavior == _MillieBehavior.walk
-        ? (_animFrame == 2 ? 3.5 : (_animFrame == 0 ? 1.5 : 0.0))
-        : 0.0;
+    // Bounce is baked cleanly into the 4-frame 24x24 pixel art (walk2 & walk4
+    // shift +1 pixel up on-grid), so keep vertical position pixel-locked.
+    const double walkBob = 0.0;
 
     return Stack(
       clipBehavior: Clip.none,
@@ -539,42 +542,38 @@ class _MillieSheetSprite extends StatelessWidget {
   static const int _cols = 4;
   static const int _rows = 3;
 
-  // (col, row) inside the 4x3 assets/images/millie_sprites.png sheet.
+  // (col, row) inside the 4x3 24x24 modular assets/images/millie_sprites.png sheet.
   // All 12 sprites naturally face LEFT; parent Transform mirrors them when right.
   static const Map<_MilliePose, (int, int)> _cells = {
     _MilliePose.sit: (0, 0),
-    _MilliePose.sit2: (2, 2),
-    _MilliePose.blink: (1, 0),
-    _MilliePose.blep: (2, 0),
-    _MilliePose.happy: (3, 0),
+    _MilliePose.sit2: (1, 0),
+    _MilliePose.blink: (2, 0),
+    _MilliePose.blep: (3, 0),
     _MilliePose.walk1: (0, 1),
     _MilliePose.walk2: (1, 1),
-    _MilliePose.walk3: (3, 2),
-    _MilliePose.stretch: (2, 1),
-    _MilliePose.carried: (3, 1),
-    _MilliePose.sleep: (0, 2),
-    _MilliePose.sleep2: (1, 2),
+    _MilliePose.walk3: (2, 1),
+    _MilliePose.walk4: (3, 1),
+    _MilliePose.happy: (0, 2),
+    _MilliePose.stretch: (1, 2),
+    _MilliePose.carried: (2, 2),
+    _MilliePose.sleep: (3, 2),
+    _MilliePose.sleep2: (3, 2),
   };
 
   @override
   Widget build(BuildContext context) {
-    final (col, row) = (zooming && pose == _MilliePose.walk2)
-        ? (3, 2)
-        : (_cells[pose] ?? (0, 0));
+    final (col, row) = _cells[pose] ?? (0, 0);
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final w = constraints.maxWidth;
         final h = constraints.maxHeight;
         final (crownLeft, crownTop) = switch (pose) {
-          _MilliePose.walk1 || _MilliePose.walk2 => (w * 0.15, h * 0.27),
-          _MilliePose.walk3 => (w * 0.20, h * 0.29),
-          _MilliePose.stretch => (w * 0.27, h * 0.36),
-          _MilliePose.carried => (w * 0.35, h * 0.06),
-          _MilliePose.sleep || _MilliePose.sleep2 => (w * 0.20, h * 0.44),
-          _MilliePose.sit2 => (w * 0.22, h * 0.29),
-          _MilliePose.happy => (w * 0.42, h * 0.12),
-          _ => (w * 0.25, h * 0.09),
+          _MilliePose.walk1 || _MilliePose.walk3 => (w * 0.25, h * 0.04),
+          _MilliePose.walk2 || _MilliePose.walk4 => (w * 0.25, h * 0.00),
+          _MilliePose.stretch => (w * 0.20, h * 0.36),
+          _MilliePose.sleep || _MilliePose.sleep2 => (w * 0.20, h * 0.34),
+          _ => (w * 0.29, h * 0.04),
         };
 
         return Stack(
