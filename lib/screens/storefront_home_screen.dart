@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../config/app_config.dart';
@@ -17,6 +18,7 @@ import '../widgets/gradient_button.dart';
 import '../widgets/add_to_cart_button.dart';
 import '../widgets/animated_cart_badge.dart';
 import '../widgets/back_to_top_button.dart';
+import '../widgets/bookmark_button.dart';
 import '../widgets/checkout_voucher_selector.dart';
 import '../widgets/floating_cart_dock.dart';
 import '../widgets/liquid_action_menu.dart';
@@ -43,6 +45,8 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
   final _storyKey = GlobalKey();
   final Map<String, int> _cart = {};
   final ValueNotifier<int> _cartVersion = ValueNotifier<int>(0);
+  final Set<String> _favorites = {};
+  final ValueNotifier<int> _favoritesVersion = ValueNotifier<int>(0);
   final ValueNotifier<MillieCatEvent?> _millieEvents =
       ValueNotifier<MillieCatEvent?>(null);
   final Map<String, _StoreProduct> _customBoxProducts = {};
@@ -118,8 +122,11 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
 
   List<_StoreProduct> _products = _previewProducts;
 
+  static const _favoritesPrefsKey = 'millie_favorite_product_ids';
+
   List<String> get _categoryOptions => [
         'All Treats',
+        'Favorites',
         ...{for (final product in _products) product.category}.toList()..sort(),
       ];
 
@@ -135,7 +142,10 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
     final query = _searchQuery.trim().toLowerCase();
     return _products.where((product) {
       final matchesCategory = _selectedCategory == 'All Treats' ||
-          product.category.toLowerCase() == _selectedCategory.toLowerCase();
+          (_selectedCategory == 'Favorites'
+              ? _favorites.contains(product.id)
+              : product.category.toLowerCase() ==
+                  _selectedCategory.toLowerCase());
       final matchesSearch = query.isEmpty ||
           product.name.toLowerCase().contains(query) ||
           product.description.toLowerCase().contains(query) ||
@@ -153,7 +163,41 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
   @override
   void initState() {
     super.initState();
+    _loadFavorites();
     _loadRemoteMenu();
+  }
+
+  Future<void> _loadFavorites() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getStringList(_favoritesPrefsKey);
+      if (!mounted || saved == null || saved.isEmpty) return;
+      _favorites
+        ..clear()
+        ..addAll(saved);
+      _favoritesVersion.value++;
+      if (_selectedCategory == 'Favorites') setState(() {});
+    } catch (_) {
+      // Ignore storage errors in restricted/test environments.
+    }
+  }
+
+  Future<void> _toggleFavorite(String productId) async {
+    if (_favorites.contains(productId)) {
+      _favorites.remove(productId);
+    } else {
+      _favorites.add(productId);
+    }
+    _favoritesVersion.value++;
+    if (_selectedCategory == 'Favorites') {
+      setState(() {});
+    }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(_favoritesPrefsKey, _favorites.toList());
+    } catch (_) {
+      // Best-effort persistence.
+    }
   }
 
   Future<void> _loadRemoteMenu() async {
@@ -194,6 +238,7 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
   @override
   void dispose() {
     _cartVersion.dispose();
+    _favoritesVersion.dispose();
     _millieEvents.dispose();
     _scrollController.dispose();
     _searchController.dispose();
@@ -1021,12 +1066,37 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
                         padding: const EdgeInsets.symmetric(
                           vertical: AppSpacing.xxl,
                         ),
-                        child: Text(
-                          _remoteMenuEnabled
-                              ? 'Our menu is being refreshed. Please check back soon.'
-                              : 'No treats found. Try another search or category.',
-                          style: AppText.muted,
-                          textAlign: TextAlign.center,
+                        child: Column(
+                          children: [
+                            if (_selectedCategory == 'Favorites') ...[
+                              const Icon(
+                                Icons.bookmark_border_rounded,
+                                size: 36,
+                                color: AppColors.muted,
+                              ),
+                              const SizedBox(height: AppSpacing.sm),
+                              Text(
+                                'No saved treats yet. Tap the bookmark on any treat to save it here.',
+                                style: AppText.muted,
+                                textAlign: TextAlign.center,
+                              ),
+                              const SizedBox(height: AppSpacing.md),
+                              OutlinedButton(
+                                onPressed: () => setState(() {
+                                  _selectedCategory = 'All Treats';
+                                  _currentPage = 1;
+                                }),
+                                child: const Text('Browse All Treats'),
+                              ),
+                            ] else
+                              Text(
+                                _remoteMenuEnabled
+                                    ? 'Our menu is being refreshed. Please check back soon.'
+                                    : 'No treats found. Try another search or category.',
+                                style: AppText.muted,
+                                textAlign: TextAlign.center,
+                              ),
+                          ],
                         ),
                       )
                     : Column(
@@ -1052,13 +1122,21 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
                               return RepaintBoundary(
                                 child: ValueListenableBuilder<int>(
                                   valueListenable: _cartVersion,
-                                  builder: (context, _, __) => _ProductCard(
-                                    product: product,
-                                    quantity: _cart[product.id] ?? 0,
-                                    onAdd: () =>
-                                        _changeQuantity(product.id, 1),
-                                    onRemove: () =>
-                                        _changeQuantity(product.id, -1),
+                                  builder: (context, _, __) =>
+                                      ValueListenableBuilder<int>(
+                                    valueListenable: _favoritesVersion,
+                                    builder: (context, _, __) => _ProductCard(
+                                      product: product,
+                                      quantity: _cart[product.id] ?? 0,
+                                      isFavorite:
+                                          _favorites.contains(product.id),
+                                      onToggleFavorite: () =>
+                                          _toggleFavorite(product.id),
+                                      onAdd: () =>
+                                          _changeQuantity(product.id, 1),
+                                      onRemove: () =>
+                                          _changeQuantity(product.id, -1),
+                                    ),
                                   ),
                                 ),
                               );
@@ -1086,6 +1164,7 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
   IconData _categoryIcon(String category) {
     final lower = category.toLowerCase();
     if (lower == 'all treats') return Icons.grid_view_rounded;
+    if (lower == 'favorites') return Icons.bookmark_rounded;
     if (lower.contains('box') || lower.contains('sampler')) {
       return Icons.inventory_2_outlined;
     }
@@ -1410,12 +1489,16 @@ class _ProductCard extends ConsumerStatefulWidget {
   const _ProductCard({
     required this.product,
     required this.quantity,
+    required this.isFavorite,
+    required this.onToggleFavorite,
     required this.onAdd,
     required this.onRemove,
   });
 
   final _StoreProduct product;
   final int quantity;
+  final bool isFavorite;
+  final VoidCallback onToggleFavorite;
   final VoidCallback onAdd;
   final VoidCallback onRemove;
 
@@ -1580,13 +1663,12 @@ class _ProductCardState extends ConsumerState<_ProductCard> {
                         ),
                       ),
                     Positioned(
-                      right: 12,
-                      top: 12,
-                      child: Icon(
-                        _expanded
-                            ? Icons.expand_less_rounded
-                            : Icons.expand_more_rounded,
-                        color: AppColors.text,
+                      right: 6,
+                      top: 6,
+                      child: BookmarkButton(
+                        saved: widget.isFavorite,
+                        onToggle: widget.onToggleFavorite,
+                        itemLabel: product.name,
                       ),
                     ),
                   ],
