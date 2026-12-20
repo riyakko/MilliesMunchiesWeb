@@ -13,6 +13,7 @@ enum _MilliePose {
   blep,
   walk1,
   walk2,
+  walk3,
   happy,
   sleep,
   sleep2,
@@ -293,27 +294,32 @@ class _MillieCatOverlayState extends State<MillieCatOverlay>
         _x = _maxX;
         _facing = -1;
       }
-      final stepInterval = _zooming ? 0.12 : 0.22;
+      final stepInterval = _zooming ? 0.11 : 0.18;
       if (_animTimer >= stepInterval) {
         _animTimer = 0;
-        _animFrame = 1 - _animFrame;
-        _pose = _animFrame == 0 ? _MilliePose.walk1 : _MilliePose.walk2;
+        _animFrame = (_animFrame + 1) % 4;
+        _pose = switch (_animFrame) {
+          0 => _MilliePose.walk1,
+          1 => _MilliePose.walk2,
+          2 => _MilliePose.walk3,
+          _ => _MilliePose.walk2,
+        };
       }
       dirty = true;
     } else if (_behavior == _MillieBehavior.sit) {
-      if (_animTimer >= 0.85) {
-        _animTimer = 0;
-        _animFrame = (_animFrame + 1) % 4;
-        _pose = _animFrame == 3
-            ? _MilliePose.blink
-            : (_animFrame.isEven ? _MilliePose.sit : _MilliePose.sit2);
-        dirty = true;
+      if (_pose == _MilliePose.sit || _pose == _MilliePose.blink) {
+        if (_animTimer >= 1.1) {
+          _animTimer = 0;
+          _animFrame = (_animFrame + 1) % 4;
+          _pose = _animFrame == 3 ? _MilliePose.blink : _MilliePose.sit;
+          dirty = true;
+        }
       }
     } else if (_behavior == _MillieBehavior.sleep) {
-      if (_animTimer >= 1.1) {
+      // Gentle breathing rhythm without abruptly flipping between curled and belly-up.
+      if (_animTimer >= 1.6) {
         _animTimer = 0;
         _animFrame = 1 - _animFrame;
-        _pose = _animFrame == 0 ? _MilliePose.sleep : _MilliePose.sleep2;
         dirty = true;
       }
     }
@@ -340,11 +346,11 @@ class _MillieCatOverlayState extends State<MillieCatOverlay>
       _stateTimer = 2.4 + _rng.nextDouble() * 3.0;
     } else if (roll < 0.68) {
       _behavior = _MillieBehavior.sit;
-      _pose = _MilliePose.sit;
+      _pose = _rng.nextBool() ? _MilliePose.sit : _MilliePose.sit2;
       _stateTimer = 2.6 + _rng.nextDouble() * 2.8;
     } else if (roll < 0.80) {
       _behavior = _MillieBehavior.sleep;
-      _pose = _MilliePose.sleep;
+      _pose = _rng.nextBool() ? _MilliePose.sleep : _MilliePose.sleep2;
       _stateTimer = 4.0 + _rng.nextDouble() * 3.0;
     } else if (roll < 0.90) {
       _behavior = _MillieBehavior.blep;
@@ -369,6 +375,10 @@ class _MillieCatOverlayState extends State<MillieCatOverlay>
 
     final speechLeft =
         (_x - 44).clamp(12.0, math.max(12.0, _viewportWidth - 224)).toDouble();
+
+    final walkBob = _behavior == _MillieBehavior.walk
+        ? (_animFrame == 2 ? 3.5 : (_animFrame == 0 ? 1.5 : 0.0))
+        : 0.0;
 
     return Stack(
       clipBehavior: Clip.none,
@@ -407,7 +417,7 @@ class _MillieCatOverlayState extends State<MillieCatOverlay>
           ),
         Positioned(
           left: _x,
-          bottom: _yFromBottom,
+          bottom: _yFromBottom + walkBob,
           child: RepaintBoundary(
             child: MouseRegion(
               cursor: _behavior == _MillieBehavior.carried
@@ -539,6 +549,7 @@ class _MillieSheetSprite extends StatelessWidget {
     _MilliePose.happy: (3, 0),
     _MilliePose.walk1: (0, 1),
     _MilliePose.walk2: (1, 1),
+    _MilliePose.walk3: (3, 2),
     _MilliePose.stretch: (2, 1),
     _MilliePose.carried: (3, 1),
     _MilliePose.sleep: (0, 2),
@@ -557,6 +568,7 @@ class _MillieSheetSprite extends StatelessWidget {
         final h = constraints.maxHeight;
         final (crownLeft, crownTop) = switch (pose) {
           _MilliePose.walk1 || _MilliePose.walk2 => (w * 0.15, h * 0.27),
+          _MilliePose.walk3 => (w * 0.20, h * 0.29),
           _MilliePose.stretch => (w * 0.27, h * 0.36),
           _MilliePose.carried => (w * 0.35, h * 0.06),
           _MilliePose.sleep || _MilliePose.sleep2 => (w * 0.20, h * 0.44),
