@@ -16,7 +16,9 @@ import '../theme/theme.dart';
 import '../widgets/gradient_button.dart';
 import '../widgets/add_to_cart_button.dart';
 import '../widgets/animated_cart_badge.dart';
+import '../widgets/back_to_top_button.dart';
 import '../widgets/checkout_voucher_selector.dart';
+import '../widgets/floating_cart_dock.dart';
 import '../widgets/liquid_action_menu.dart';
 import '../widgets/millie_cat.dart';
 import '../widgets/seek_search.dart';
@@ -634,9 +636,40 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
             ),
           ),
           Positioned.fill(
-            child: MillieCatOverlay(
-              eventNotifier: _millieEvents,
-              avoidRightMargin: width < 768 ? 76 : 0,
+            child: ValueListenableBuilder<int>(
+              valueListenable: _cartVersion,
+              builder: (context, _, __) => MillieCatOverlay(
+                eventNotifier: _millieEvents,
+                avoidRightMargin: width < 768 ? 76 : 74,
+                floorBottom: _cartCount > 0 ? 84 : 10,
+              ),
+            ),
+          ),
+          Positioned(
+            left: width < 768 ? 16 : 0,
+            right: width < 768 ? 78 : 0,
+            bottom: 16,
+            child: Align(
+              alignment:
+                  width < 768 ? Alignment.bottomLeft : Alignment.bottomCenter,
+              child: ValueListenableBuilder<int>(
+                valueListenable: _cartVersion,
+                builder: (context, _, __) => FloatingCartDock(
+                  itemCount: _cartCount,
+                  subtotal: _subtotal,
+                  compact: width < 768,
+                  onViewBag: _openCart,
+                  onCheckout: _startCheckout,
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            right: width < 768 ? 18 : 24,
+            bottom: width < 768 ? 82 : 20,
+            child: BackToTopButton(
+              scrollController: _scrollController,
+              onPressed: _scrollToTop,
             ),
           ),
         ],

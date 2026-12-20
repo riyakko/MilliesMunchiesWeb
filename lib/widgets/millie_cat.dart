@@ -58,12 +58,16 @@ class MillieCatOverlay extends StatefulWidget {
     super.key,
     required this.eventNotifier,
     this.avoidRightMargin = 0,
+    this.floorBottom = 10,
   });
 
   final ValueNotifier<MillieCatEvent?> eventNotifier;
 
   /// Extra right-side floor margin (e.g. to stay clear of the mobile FAB).
   final double avoidRightMargin;
+
+  /// Floor resting offset from the bottom edge (lifted when cart dock is open).
+  final double floorBottom;
 
   @override
   State<MillieCatOverlay> createState() => _MillieCatOverlayState();
@@ -220,12 +224,12 @@ class _MillieCatOverlayState extends State<MillieCatOverlay>
     _carryPointer = null;
     _zooming = false;
     _annoyance = 35; // cool down partially after venting
-    if (_yFromBottom > 14) {
+    if (_yFromBottom > widget.floorBottom + 4) {
       _behavior = _MillieBehavior.falling;
       _pose = _MilliePose.hiss;
       _vy = 0;
     } else {
-      _yFromBottom = 10;
+      _yFromBottom = widget.floorBottom;
       _behavior = _MillieBehavior.hiss;
       _pose = _MilliePose.hiss;
       _stateTimer = 1.9;
@@ -324,8 +328,8 @@ class _MillieCatOverlayState extends State<MillieCatOverlay>
   void _onDragEnd(DragEndDetails details) {
     _carryPointer = null;
     if (_behavior != _MillieBehavior.carried) return;
-    if (_yFromBottom <= 14) {
-      _yFromBottom = 10;
+    if (_yFromBottom <= widget.floorBottom + 4) {
+      _yFromBottom = widget.floorBottom;
       _behavior = _MillieBehavior.sit;
       _pose = _MilliePose.sit;
       _stateTimer = 2.0;
@@ -368,11 +372,12 @@ class _MillieCatOverlayState extends State<MillieCatOverlay>
       dirty = true;
     }
 
-    if (_behavior == _MillieBehavior.falling || _yFromBottom > 10) {
+    if (_behavior == _MillieBehavior.falling ||
+        _yFromBottom > widget.floorBottom) {
       _vy += _gravity * dt;
       _yFromBottom -= _vy * dt;
-      if (_yFromBottom <= 10) {
-        _yFromBottom = 10;
+      if (_yFromBottom <= widget.floorBottom) {
+        _yFromBottom = widget.floorBottom;
         _vy = 0;
         if (_behavior == _MillieBehavior.falling) {
           _behavior = _MillieBehavior.sit;
@@ -382,6 +387,9 @@ class _MillieCatOverlayState extends State<MillieCatOverlay>
       }
       if (mounted) setState(() {});
       if (_behavior == _MillieBehavior.falling) return;
+    } else if (_yFromBottom < widget.floorBottom) {
+      _yFromBottom = (_yFromBottom + 240 * dt).clamp(0, widget.floorBottom);
+      dirty = true;
     }
 
     _stateTimer -= dt;
