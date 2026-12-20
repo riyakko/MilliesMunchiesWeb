@@ -245,6 +245,7 @@ class _SeekSearchState extends State<SeekSearch>
       child: Align(
         alignment: widget.alignment,
         widthFactor: 1,
+        heightFactor: 1,
         child: MouseRegion(
           onEnter: (_) => setState(() => _hovered = true),
           onHover: _onHoverMove,
