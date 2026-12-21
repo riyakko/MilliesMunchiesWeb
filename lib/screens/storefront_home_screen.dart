@@ -1042,10 +1042,10 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
                     width: 1.25,
                   ),
                   foregroundColor: AppColors.text,
-                  textStyle: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                  ),
+                  textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
                 ),
                 child: const Text('Build Your Own Box'),
               ),
