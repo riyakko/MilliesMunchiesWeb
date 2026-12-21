@@ -87,6 +87,8 @@ class BakeryOrder {
     this.deliveryNotes,
     this.userId,
     this.voucherCode,
+    this.cancellationReason,
+    this.cancelledBy,
   });
 
   final int id;
@@ -109,6 +111,8 @@ class BakeryOrder {
   final String? deliveryNotes;
   final String? userId;
   final String? voucherCode;
+  final String? cancellationReason;
+  final String? cancelledBy;
 
   bool get isGuest => userId == null;
 
@@ -133,6 +137,8 @@ class BakeryOrder {
         deliveryNotes: map['delivery_notes'] as String?,
         userId: map['user_id'] as String?,
         voucherCode: map['voucher_code'] as String?,
+        cancellationReason: map['cancellation_reason'] as String?,
+        cancelledBy: map['cancelled_by'] as String?,
         items: ((map['order_items'] as List<dynamic>?) ?? const [])
             .map((item) => OrderLine.fromMap(item as Map<String, dynamic>))
             .toList(),
@@ -561,8 +567,42 @@ class BakeryService {
     }).toList();
   }
 
-  Future<void> updateOrderStatus(int id, String status) async {
-    await _client.from('orders').update({'status': status}).eq('id', id);
+  Future<void> updateOrderStatus(
+    int id,
+    String status, {
+    String? cancellationReason,
+    String? cancelledBy,
+  }) async {
+    final trimmedReason = cancellationReason?.trim();
+    final payload = <String, dynamic>{'status': status};
+    if (status == 'Cancelled' &&
+        trimmedReason != null &&
+        trimmedReason.isNotEmpty) {
+      payload['cancellation_reason'] = trimmedReason;
+      payload['cancelled_by'] = cancelledBy ?? 'admin';
+      payload['cancelled_at'] = DateTime.now().toUtc().toIso8601String();
+    }
+    try {
+      await _client.from('orders').update(payload).eq('id', id);
+    } on PostgrestException catch (error) {
+      // Graceful fallback if the cancellation_reason migration hasn't been applied yet.
+      if (payload.length > 1 &&
+          error.message.toLowerCase().contains('cancellation_reason')) {
+        await _client.from('orders').update({'status': status}).eq('id', id);
+        return;
+      }
+      rethrow;
+    }
+  }
+
+  Future<void> cancelOrderByCustomer(int id, {required String reason}) async {
+    await _client.rpc<void>(
+      'cancel_customer_order',
+      params: {
+        'p_order_id': id,
+        'p_reason': reason.trim(),
+      },
+    );
   }
 
   Future<int> placeOrder({

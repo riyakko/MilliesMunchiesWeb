@@ -16,6 +16,7 @@ import '../models/ingredient.dart';
 import '../models/product_recipe.dart';
 import '../services/inventory_service.dart';
 import '../widgets/artisan_backdrop.dart';
+import '../widgets/cancel_order_dialog.dart';
 import '../widgets/millie_cat.dart';
 import '../widgets/status_pill.dart';
 
@@ -728,8 +729,22 @@ class _OrdersPanelState extends ConsumerState<_OrdersPanel> {
   Future<void> _setStatus(BakeryOrder order, String status) async {
     final service = ref.read(bakeryServiceProvider);
     if (service == null) return;
+    String? reason;
+    if (status == 'Cancelled') {
+      reason = await showCancelOrderDialog(
+        context,
+        orderId: order.id,
+        isAdmin: true,
+      );
+      if (reason == null || !mounted) return;
+    }
     try {
-      await service.updateOrderStatus(order.id, status);
+      await service.updateOrderStatus(
+        order.id,
+        status,
+        cancellationReason: reason,
+        cancelledBy: 'admin',
+      );
       widget.onStatusUpdated?.call(order.id, status);
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -918,6 +933,16 @@ class _OrdersPanelState extends ConsumerState<_OrdersPanel> {
                   Text('Address: ${order.customerAddress}'),
                 if (order.deliveryNotes?.isNotEmpty ?? false)
                   Text('Notes: ${order.deliveryNotes}'),
+                if (order.cancellationReason?.isNotEmpty ?? false) ...[
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    'Cancelled (${order.cancelledBy == 'customer' ? 'by customer' : 'by bakery'}): ${order.cancellationReason}',
+                    style: const TextStyle(
+                      color: AppColors.danger,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
                 Text(
                   'Placed: ${DateFormat('MMM d, yyyy · h:mm a').format(order.createdAt.toLocal())}',
                 ),
@@ -1118,6 +1143,42 @@ class _OrderAdminCard extends StatelessWidget {
                   ),
               ],
             ),
+            if (order.status == 'Cancelled' &&
+                (order.cancellationReason?.isNotEmpty ?? false)) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 7,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.danger.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: AppColors.danger.withValues(alpha: 0.2),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.info_outline,
+                      size: 16,
+                      color: AppColors.danger,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Cancelled by ${order.cancelledBy == 'customer' ? 'customer' : 'bakery'}: ${order.cancellationReason}',
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          color: AppColors.danger,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             const SizedBox(height: AppSpacing.md),
             Wrap(
               spacing: AppSpacing.sm,

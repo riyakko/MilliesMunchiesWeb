@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../features/auth/auth_controller.dart';
 import '../services/bakery_service.dart';
 import '../theme/theme.dart';
+import '../widgets/cancel_order_dialog.dart';
 import '../widgets/content_container.dart';
 import '../widgets/status_pill.dart';
 
@@ -140,7 +141,12 @@ class _CustomerOrdersScreenState extends ConsumerState<CustomerOrdersScreen> {
                       ),
                       const SizedBox(height: AppSpacing.sm),
                       for (final order in activeOrders) ...[
-                        _OrderCard(order: order),
+                        _OrderCard(
+                          order: order,
+                          onCancel: order.status == 'Pending'
+                              ? () => _cancelOrder(order, userId)
+                              : null,
+                        ),
                         const SizedBox(height: AppSpacing.md),
                       ],
                     ],
@@ -159,7 +165,12 @@ class _CustomerOrdersScreenState extends ConsumerState<CustomerOrdersScreen> {
                     ],
                   ] else ...[
                     for (final order in visible) ...[
-                      _OrderCard(order: order),
+                      _OrderCard(
+                        order: order,
+                        onCancel: order.status == 'Pending'
+                            ? () => _cancelOrder(order, userId)
+                            : null,
+                      ),
                       const SizedBox(height: AppSpacing.md),
                     ],
                   ],
@@ -170,6 +181,34 @@ class _CustomerOrdersScreenState extends ConsumerState<CustomerOrdersScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _cancelOrder(BakeryOrder order, String userId) async {
+    final service = ref.read(bakeryServiceProvider);
+    if (service == null) return;
+    final reason = await showCancelOrderDialog(
+      context,
+      orderId: order.id,
+      isAdmin: false,
+    );
+    if (reason == null || !mounted) return;
+    try {
+      await service.cancelOrderByCustomer(order.id, reason: reason);
+      await _refreshOrders(userId);
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(content: Text('Order #${order.id} has been cancelled.')),
+          );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(friendlyServiceError(error))),
+        );
+      }
+    }
   }
 
   Future<void> _refreshOrders(String userId) async {
@@ -314,9 +353,13 @@ class _OrdersSectionLabel extends StatelessWidget {
 }
 
 class _OrderCard extends StatelessWidget {
-  const _OrderCard({required this.order});
+  const _OrderCard({
+    required this.order,
+    this.onCancel,
+  });
 
   final BakeryOrder order;
+  final VoidCallback? onCancel;
 
   @override
   Widget build(BuildContext context) {
@@ -345,6 +388,8 @@ class _OrderCard extends StatelessWidget {
             _OrderProgressTracker(
               status: order.status,
               isPickup: order.fulfillmentMethod == 'pickup',
+              cancellationReason: order.cancellationReason,
+              cancelledBy: order.cancelledBy,
             ),
             const Divider(height: AppSpacing.xl),
             for (final item in order.items)
@@ -397,6 +442,23 @@ class _OrderCard extends StatelessWidget {
                 ),
               ],
             ),
+            if (onCancel != null) ...[
+              const SizedBox(height: AppSpacing.md),
+              Align(
+                alignment: Alignment.centerRight,
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.danger,
+                    side: BorderSide(
+                      color: AppColors.danger.withValues(alpha: 0.4),
+                    ),
+                  ),
+                  onPressed: onCancel,
+                  icon: const Icon(Icons.cancel_outlined, size: 18),
+                  label: const Text('Cancel order'),
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -430,10 +492,14 @@ class _OrderProgressTracker extends StatelessWidget {
   const _OrderProgressTracker({
     required this.status,
     required this.isPickup,
+    this.cancellationReason,
+    this.cancelledBy,
   });
 
   final String status;
   final bool isPickup;
+  final String? cancellationReason;
+  final String? cancelledBy;
 
   int get _stepIndex {
     final lower = status.trim().toLowerCase();
@@ -458,20 +524,33 @@ class _OrderProgressTracker extends StatelessWidget {
   Widget build(BuildContext context) {
     final current = _stepIndex;
     if (current < 0) {
+      final hasReason = cancellationReason?.trim().isNotEmpty ?? false;
+      final actor = cancelledBy == 'customer'
+          ? 'Cancelled by you'
+          : cancelledBy != null
+              ? 'Cancelled by bakery'
+              : 'Order cancelled';
+      final message = hasReason
+          ? '$actor · ${cancellationReason!.trim()}'
+          : 'This order was cancelled.';
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
           color: AppColors.danger.withValues(alpha: 0.08),
           borderRadius: AppRadius.inputAll,
         ),
-        child: const Row(
+        child: Row(
           children: [
-            Icon(Icons.cancel_outlined, size: 16, color: AppColors.danger),
-            SizedBox(width: 8),
+            const Icon(
+              Icons.cancel_outlined,
+              size: 16,
+              color: AppColors.danger,
+            ),
+            const SizedBox(width: 8),
             Expanded(
               child: Text(
-                'This order was cancelled.',
-                style: TextStyle(color: AppColors.danger, fontSize: 12.5),
+                message,
+                style: const TextStyle(color: AppColors.danger, fontSize: 12.5),
               ),
             ),
           ],
