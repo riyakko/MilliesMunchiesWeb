@@ -29,6 +29,7 @@ import '../widgets/skeleton_loader_reveal.dart';
 import '../widgets/star_rating.dart';
 import '../widgets/status_pill.dart';
 import '../widgets/success_check_dialog.dart';
+import 'guest_order_tracker_screen.dart';
 
 class StorefrontHomeScreen extends ConsumerStatefulWidget {
   const StorefrontHomeScreen({super.key});
@@ -574,7 +575,7 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
     }
     if (items.isEmpty && customBoxes.isEmpty) return;
 
-    final placedOrder = await showDialog<bool>(
+    final placedOrderId = await showDialog<int>(
       context: context,
       builder: (context) => _CheckoutDialog(
         service: service,
@@ -589,7 +590,7 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
         },
       ),
     );
-    if (placedOrder == true && mounted) {
+    if (placedOrderId != null && mounted) {
       final signedIn = ref.read(authControllerProvider).isAuthenticated;
       _millieEvents.value = const MillieCatEvent(
         line: 'Order’s in. Now let me go back to sleep.',
@@ -598,9 +599,12 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
       final viewOrders = await showOrderSuccessDialog(
         context,
         isAuthenticated: signedIn,
+        orderId: placedOrderId,
       );
-      if (signedIn && viewOrders && mounted) {
-        context.go('/orders');
+      if (viewOrders && mounted) {
+        context.go(
+          signedIn ? '/orders' : '/track-order?id=$placedOrderId',
+        );
       }
     }
   }
@@ -3209,7 +3213,23 @@ class _CheckoutDialogState extends ConsumerState<_CheckoutDialog> {
       _error = null;
     });
     try {
-      await widget.service.placeOrder(
+      final auth = ref.read(authControllerProvider);
+      final selectedZone = _deliveryZones
+          .where((z) => z.id == _selectedDeliveryZoneId)
+          .firstOrNull;
+      final deliveryFeeVal =
+          _fulfillmentMethod == 'delivery' ? (selectedZone?.fee ?? 0.0) : 0.0;
+      final discountVal = auth.isAuthenticated
+          ? (_selectedVoucher?.discountFor(
+                widget.subtotal,
+                deliveryFee: deliveryFeeVal,
+              ) ??
+              0.0)
+          : 0.0;
+      final orderTotal = (widget.subtotal + deliveryFeeVal - discountVal)
+          .clamp(0, double.infinity)
+          .toDouble();
+      final orderId = await widget.service.placeOrder(
         items: widget.items,
         customBoxes: widget.customBoxes,
         customerName: _name.text,
@@ -3226,8 +3246,39 @@ class _CheckoutDialogState extends ConsumerState<_CheckoutDialog> {
         fulfillmentMethod: _fulfillmentMethod,
         deliveryZoneId: _selectedDeliveryZoneId,
       );
+      if (!auth.isAuthenticated) {
+        await saveRecentGuestOrder(
+          orderId: orderId,
+          contact: _phone.text.trim().isNotEmpty
+              ? _phone.text.trim()
+              : _email.text.trim(),
+          customerName: _name.text.trim(),
+          total: orderTotal,
+          fulfillmentMethod: _fulfillmentMethod,
+          deliveryZoneName: selectedZone?.name,
+          customerAddress: _address.text.trim(),
+          deliveryDate: DateFormat('yyyy-MM-dd').format(_deliveryDate),
+          deliveryTime: _deliveryTime,
+          items: [
+            for (final item in widget.items)
+              {
+                'product_name': 'Item #${item['product_id']}',
+                'quantity': item['qty'] ?? 1,
+                'price': 0,
+                'line_total': 0,
+              },
+            for (final box in widget.customBoxes)
+              {
+                'product_name': '${box['box_size']}-pc Custom Cookie Box',
+                'quantity': 1,
+                'price': 0,
+                'line_total': 0,
+              },
+          ],
+        );
+      }
       widget.onPlaced();
-      if (mounted) Navigator.pop(context, true);
+      if (mounted) Navigator.pop(context, orderId);
     } catch (error) {
       if (mounted) {
         setState(() {
