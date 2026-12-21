@@ -60,129 +60,126 @@ class _AdminDashboardPanelState extends ConsumerState<AdminDashboardPanel> {
     final trend = _records(metrics['revenue_trend']);
     final stock = _records(metrics['stock_levels']);
     final frequency = _records(metrics['product_frequency']);
+    final screenW = MediaQuery.sizeOf(context).width;
+    final maxW = screenW > 1120 ? 1120.0 : screenW;
+    final isDesktopWide = maxW >= 1040;
+    final isMedium = maxW >= 740 && maxW < 1040;
+    final trendCard = _ChartCard(
+      title: 'Completed revenue trend',
+      child: trend.isEmpty
+          ? const _EmptyChart(
+              message: 'Completed orders will appear here.',
+            )
+          : _RevenueChart(rows: trend),
+    );
+    final statusCard = _buildStatusDonutCard(statuses);
+    final stockCard = _ChartCard(
+      title: 'Stock availability',
+      child: stock.isEmpty
+          ? const _EmptyChart(message: 'No menu items yet.')
+          : _StockChart(rows: stock),
+    );
+    final frequencyCard = _ChartCard(
+      title: 'Most ordered products',
+      child: frequency.isEmpty
+          ? const _EmptyChart(
+              message: 'Product frequency appears after orders.',
+            )
+          : _FrequencyChart(rows: frequency),
+    );
+    final volumeCard = _ChartCard(
+      title: 'Completed order volume',
+      child: trend.isEmpty
+          ? const _EmptyChart(
+              message: 'Completed orders will appear here.',
+            )
+          : _OrderVolumeChart(rows: trend),
+    );
+    final pad = maxW < 600 ? AppSpacing.md : AppSpacing.lg;
 
     return RefreshIndicator(
       onRefresh: _loadMetrics,
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 1120),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final maxW = constraints.maxWidth;
-              final isDesktopWide = maxW >= 1040;
-              final isMedium = maxW >= 740 && maxW < 1040;
-              final trendCard = _ChartCard(
-                title: 'Completed revenue trend',
-                child: trend.isEmpty
-                    ? const _EmptyChart(
-                        message: 'Completed orders will appear here.',
-                      )
-                    : _RevenueChart(rows: trend),
-              );
-              final statusCard = _buildStatusDonutCard(statuses);
-              final stockCard = _ChartCard(
-                title: 'Stock availability',
-                child: stock.isEmpty
-                    ? const _EmptyChart(message: 'No menu items yet.')
-                    : _StockChart(rows: stock),
-              );
-              final frequencyCard = _ChartCard(
-                title: 'Most ordered products',
-                child: frequency.isEmpty
-                    ? const _EmptyChart(
-                        message: 'Product frequency appears after orders.',
-                      )
-                    : _FrequencyChart(rows: frequency),
-              );
-              final volumeCard = _ChartCard(
-                title: 'Completed order volume',
-                child: trend.isEmpty
-                    ? const _EmptyChart(
-                        message: 'Completed orders will appear here.',
-                      )
-                    : _OrderVolumeChart(rows: trend),
-              );
-
-              return ListView(
-                padding: EdgeInsets.all(maxW < 600 ? AppSpacing.md : AppSpacing.lg),
-                children: [
-                  _SalesSummarySection(
-                    stream: _ordersStream,
-                    maxWidth: maxW,
-                    onRetry: () => setState(() {
-                      _ordersStream =
-                          ref.read(bakeryServiceProvider)?.watchOrders();
-                    }),
-                  ),
-                  if (_loading) ...[
-                    const SizedBox(height: AppSpacing.lg),
-                    _AdminChartsSkeleton(wide: isDesktopWide),
-                  ],
-                  if (_error != null)
-                    _DashboardMessage(message: _error!, onRetry: _loadMetrics),
-                  if (!_loading && _error == null) ...[
-                    const SizedBox(height: AppSpacing.lg),
-                    if (isDesktopWide) ...[
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(flex: 7, child: trendCard),
-                          const SizedBox(width: AppSpacing.lg),
-                          Expanded(flex: 5, child: statusCard),
-                        ],
-                      ),
-                      const SizedBox(height: AppSpacing.lg),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(child: stockCard),
-                          const SizedBox(width: AppSpacing.lg),
-                          Expanded(child: frequencyCard),
-                          const SizedBox(width: AppSpacing.lg),
-                          Expanded(child: volumeCard),
-                        ],
-                      ),
-                    ] else if (isMedium) ...[
-                      trendCard,
-                      const SizedBox(height: AppSpacing.lg),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(child: statusCard),
-                          const SizedBox(width: AppSpacing.lg),
-                          Expanded(child: volumeCard),
-                        ],
-                      ),
-                      const SizedBox(height: AppSpacing.lg),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(child: stockCard),
-                          const SizedBox(width: AppSpacing.lg),
-                          Expanded(child: frequencyCard),
-                        ],
-                      ),
-                    ] else ...[
-                      trendCard,
-                      const SizedBox(height: AppSpacing.md),
-                      statusCard,
-                      const SizedBox(height: AppSpacing.md),
-                      volumeCard,
-                      const SizedBox(height: AppSpacing.md),
-                      frequencyCard,
-                      const SizedBox(height: AppSpacing.md),
-                      stockCard,
+          child: ListView(
+            padding: EdgeInsets.all(pad),
+            children: [
+              _SalesSummarySection(
+                stream: _ordersStream,
+                maxWidth: maxW - pad * 2,
+                onRetry: () => setState(() {
+                  _ordersStream =
+                      ref.read(bakeryServiceProvider)?.watchOrders();
+                }),
+              ),
+              if (_loading) ...[
+                const SizedBox(height: AppSpacing.lg),
+                _AdminChartsSkeleton(wide: isDesktopWide),
+              ],
+              if (_error != null)
+                _DashboardMessage(message: _error!, onRetry: _loadMetrics),
+              if (!_loading && _error == null) ...[
+                const SizedBox(height: AppSpacing.lg),
+                if (isDesktopWide) ...[
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(flex: 7, child: trendCard),
+                      const SizedBox(width: AppSpacing.lg),
+                      Expanded(flex: 5, child: statusCard),
                     ],
-                    const SizedBox(height: AppSpacing.md),
-                    Text(
-                      'Stock levels: low stock is fewer than 5 units. “Untracked” means no count has been entered yet.',
-                      style: AppText.muted,
-                      textAlign: TextAlign.center,
-                    ),
-                  ],
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: stockCard),
+                      const SizedBox(width: AppSpacing.lg),
+                      Expanded(child: frequencyCard),
+                      const SizedBox(width: AppSpacing.lg),
+                      Expanded(child: volumeCard),
+                    ],
+                  ),
+                ] else if (isMedium) ...[
+                  trendCard,
+                  const SizedBox(height: AppSpacing.lg),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: statusCard),
+                      const SizedBox(width: AppSpacing.lg),
+                      Expanded(child: volumeCard),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: stockCard),
+                      const SizedBox(width: AppSpacing.lg),
+                      Expanded(child: frequencyCard),
+                    ],
+                  ),
+                ] else ...[
+                  trendCard,
+                  const SizedBox(height: AppSpacing.md),
+                  statusCard,
+                  const SizedBox(height: AppSpacing.md),
+                  volumeCard,
+                  const SizedBox(height: AppSpacing.md),
+                  frequencyCard,
+                  const SizedBox(height: AppSpacing.md),
+                  stockCard,
                 ],
-              );
-            },
+                const SizedBox(height: AppSpacing.md),
+                Text(
+                  'Stock levels: low stock is fewer than 5 units. “Untracked” means no count has been entered yet.',
+                  style: AppText.muted,
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ],
           ),
         ),
       ),
@@ -305,9 +302,9 @@ class _SalesSummarySection extends StatelessWidget {
             Text('Sales and orders',
                 style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: AppSpacing.md),
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final w = constraints.maxWidth;
+            Builder(
+              builder: (context) {
+                final w = maxWidth;
                 if (w >= 980) {
                   return Row(
                     children: [
@@ -321,7 +318,7 @@ class _SalesSummarySection extends StatelessWidget {
                   );
                 }
 
-                if (w >= 640) {
+                if (w >= 600) {
                   return Column(
                     children: [
                       Row(
@@ -344,16 +341,25 @@ class _SalesSummarySection extends StatelessWidget {
                   );
                 }
 
-                final cardWidth = (w - AppSpacing.md) / 2;
-                return Wrap(
-                  spacing: AppSpacing.md,
-                  runSpacing: AppSpacing.md,
+                return Column(
                   children: [
-                    for (var i = 0; i < cards.length; i++)
-                      SizedBox(
-                        width: i == cards.length - 1 ? w : cardWidth,
-                        child: _OverviewKpiCard(data: cards[i]),
-                      ),
+                    Row(
+                      children: [
+                        Expanded(child: _OverviewKpiCard(data: cards[0])),
+                        const SizedBox(width: AppSpacing.md),
+                        Expanded(child: _OverviewKpiCard(data: cards[1])),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    Row(
+                      children: [
+                        Expanded(child: _OverviewKpiCard(data: cards[2])),
+                        const SizedBox(width: AppSpacing.md),
+                        Expanded(child: _OverviewKpiCard(data: cards[3])),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    _OverviewKpiCard(data: cards[4]),
                   ],
                 );
               },

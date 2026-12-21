@@ -194,7 +194,7 @@ class _AnimatedBarChartState extends State<AnimatedBarChart> {
                           // Bars
                           Positioned.fill(
                             child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.end,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
                                 for (var i = 0; i < widget.items.length; i++)
                                   Expanded(
