@@ -134,7 +134,7 @@ class _OperationsScreenState extends ConsumerState<OperationsScreen>
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(124),
+        preferredSize: const Size.fromHeight(134),
         child: Material(
           color: AppColors.card,
           child: SafeArea(
@@ -278,7 +278,7 @@ class _OperationsScreenState extends ConsumerState<OperationsScreen>
                 ),
                 // TabBar row — full-bleed hairline borders, tabs aligned to 1120px grid
                 Container(
-                  height: 64,
+                  height: 74,
                   decoration: const BoxDecoration(
                     border: Border(
                       top: BorderSide(color: AppColors.line),
