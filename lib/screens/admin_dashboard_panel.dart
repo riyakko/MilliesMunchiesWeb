@@ -122,52 +122,44 @@ class _AdminDashboardPanelState extends ConsumerState<AdminDashboardPanel> {
                   if (!_loading && _error == null) ...[
                     const SizedBox(height: AppSpacing.lg),
                     if (isDesktopWide) ...[
-                      IntrinsicHeight(
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Expanded(flex: 7, child: trendCard),
-                            const SizedBox(width: AppSpacing.lg),
-                            Expanded(flex: 5, child: statusCard),
-                          ],
-                        ),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(flex: 7, child: trendCard),
+                          const SizedBox(width: AppSpacing.lg),
+                          Expanded(flex: 5, child: statusCard),
+                        ],
                       ),
                       const SizedBox(height: AppSpacing.lg),
-                      IntrinsicHeight(
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Expanded(child: stockCard),
-                            const SizedBox(width: AppSpacing.lg),
-                            Expanded(child: frequencyCard),
-                            const SizedBox(width: AppSpacing.lg),
-                            Expanded(child: volumeCard),
-                          ],
-                        ),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(child: stockCard),
+                          const SizedBox(width: AppSpacing.lg),
+                          Expanded(child: frequencyCard),
+                          const SizedBox(width: AppSpacing.lg),
+                          Expanded(child: volumeCard),
+                        ],
                       ),
                     ] else if (isMedium) ...[
                       trendCard,
                       const SizedBox(height: AppSpacing.lg),
-                      IntrinsicHeight(
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Expanded(child: statusCard),
-                            const SizedBox(width: AppSpacing.lg),
-                            Expanded(child: volumeCard),
-                          ],
-                        ),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(child: statusCard),
+                          const SizedBox(width: AppSpacing.lg),
+                          Expanded(child: volumeCard),
+                        ],
                       ),
                       const SizedBox(height: AppSpacing.lg),
-                      IntrinsicHeight(
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Expanded(child: stockCard),
-                            const SizedBox(width: AppSpacing.lg),
-                            Expanded(child: frequencyCard),
-                          ],
-                        ),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(child: stockCard),
+                          const SizedBox(width: AppSpacing.lg),
+                          Expanded(child: frequencyCard),
+                        ],
                       ),
                     ] else ...[
                       trendCard,
