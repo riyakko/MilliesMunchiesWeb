@@ -96,7 +96,8 @@ class _GuestOrderTrackerScreenState
   void initState() {
     super.initState();
     if (widget.initialOrderId != null) {
-      _orderIdController.text = formatOrderTicket(widget.initialOrderId!);
+      _orderIdController.text =
+          widget.initialOrderId!.toString().padLeft(4, '0');
     }
     _loadRecent();
   }
@@ -138,7 +139,7 @@ class _GuestOrderTrackerScreenState
     final id = (snapshot['id'] as num?)?.toInt();
     final contact = snapshot['contact'] as String? ?? '';
     if (id == null) return;
-    _orderIdController.text = formatOrderTicket(id);
+    _orderIdController.text = id.toString().padLeft(4, '0');
     _contactController.text = contact;
     await _lookup(fallbackSnapshot: snapshot);
   }
@@ -261,11 +262,29 @@ class _GuestOrderTrackerScreenState
                               final wide = constraints.maxWidth >= 560;
                               final idField = TextFormField(
                                 controller: _orderIdController,
-                                textCapitalization:
-                                    TextCapitalization.characters,
+                                keyboardType: TextInputType.number,
+                                onChanged: (val) {
+                                  final cleaned = val
+                                      .toUpperCase()
+                                      .replaceFirst(RegExp(r'^MM-?'), '')
+                                      .replaceFirst(RegExp(r'^#'), '');
+                                  if (cleaned != val) {
+                                    _orderIdController.value = TextEditingValue(
+                                      text: cleaned,
+                                      selection: TextSelection.collapsed(
+                                        offset: cleaned.length,
+                                      ),
+                                    );
+                                  }
+                                },
                                 decoration: const InputDecoration(
                                   labelText: 'Order Ticket',
-                                  hintText: 'MM-0010',
+                                  prefixText: 'MM-',
+                                  prefixStyle: TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.text,
+                                  ),
+                                  hintText: '0010',
                                   prefixIcon: Icon(
                                     Icons.confirmation_number_outlined,
                                   ),
@@ -300,7 +319,7 @@ class _GuestOrderTrackerScreenState
                                 return Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    SizedBox(width: 150, child: idField),
+                                    SizedBox(width: 180, child: idField),
                                     const SizedBox(width: AppSpacing.md),
                                     Expanded(child: contactField),
                                     const SizedBox(width: AppSpacing.md),
