@@ -70,6 +70,7 @@ class _OperationsScreenState extends ConsumerState<OperationsScreen>
   }
 
   void _onTabChanged() {
+    if (mounted) setState(() {});
     if (_tabs.indexIsChanging || !_showMillie) return;
     final now = DateTime.now();
     if (now.difference(_lastMillieQuipAt).inSeconds < 5) return;
@@ -87,6 +88,16 @@ class _OperationsScreenState extends ConsumerState<OperationsScreen>
     _millieEvents.value = MillieCatEvent(line: line);
   }
 
+  (IconData, String) _tabMeta(OperationsTab tab) => switch (tab) {
+        OperationsTab.dashboard => (Icons.insights_outlined, 'Overview'),
+        OperationsTab.orders => (Icons.receipt_long_outlined, 'Orders'),
+        OperationsTab.menu => (Icons.cake_outlined, 'Catalog'),
+        OperationsTab.inventory => (Icons.inventory_2_outlined, 'Inventory'),
+        OperationsTab.vouchers => (Icons.local_offer_outlined, 'Vouchers'),
+        OperationsTab.delivery => (Icons.delivery_dining_outlined, 'Delivery'),
+        OperationsTab.stock => (Icons.inventory_2_outlined, 'Stock'),
+      };
+
   @override
   void dispose() {
     _tabs.removeListener(_onTabChanged);
@@ -98,19 +109,13 @@ class _OperationsScreenState extends ConsumerState<OperationsScreen>
   @override
   Widget build(BuildContext context) {
     final auth = ref.watch(authControllerProvider);
-    final isCompact = MediaQuery.sizeOf(context).width < 600;
+    final isMobileNav = MediaQuery.sizeOf(context).width < 768;
     final roleLabel = _isAdmin ? 'Admin' : 'Staff';
     final userName = auth.profile?.username.trim();
+    final activeTab = _availableTabs[_tabs.index];
+    final (activeIcon, activeLabel) = _tabMeta(activeTab);
     final tabNames = _availableTabs.map((tab) {
-      final (icon, label) = switch (tab) {
-        OperationsTab.dashboard => (Icons.insights_outlined, 'Overview'),
-        OperationsTab.orders => (Icons.receipt_long_outlined, 'Orders'),
-        OperationsTab.menu => (Icons.cake_outlined, 'Catalog'),
-        OperationsTab.inventory => (Icons.inventory_2_outlined, 'Inventory'),
-        OperationsTab.vouchers => (Icons.local_offer_outlined, 'Vouchers'),
-        OperationsTab.delivery => (Icons.delivery_dining_outlined, 'Delivery'),
-        OperationsTab.stock => (Icons.inventory_2_outlined, 'Stock'),
-      };
+      final (icon, label) = _tabMeta(tab);
       return Tab(
         height: 36,
         child: Row(
@@ -123,11 +128,185 @@ class _OperationsScreenState extends ConsumerState<OperationsScreen>
         ),
       );
     }).toList();
-    final horizontalPad = isCompact ? AppSpacing.md : AppSpacing.lg;
+    final horizontalPad = isMobileNav ? AppSpacing.sm : AppSpacing.lg;
+    final roleChipText = userName != null &&
+            userName.isNotEmpty &&
+            userName.toLowerCase() != roleLabel.toLowerCase()
+        ? '$roleLabel · $userName'
+        : roleLabel;
+
     return Scaffold(
       backgroundColor: AppColors.background,
+      drawer: isMobileNav
+          ? Drawer(
+              backgroundColor: AppColors.card,
+              child: SafeArea(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 20, 16, 16),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 38,
+                            height: 38,
+                            decoration: BoxDecoration(
+                              color: AppColors.accent.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: const Icon(
+                              Icons.bakery_dining_outlined,
+                              color: AppColors.accent,
+                              size: 22,
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Bakery Operations',
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .titleMedium
+                                      ?.copyWith(fontWeight: FontWeight.w700),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  roleChipText,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.accent,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Divider(color: AppColors.line, height: 1),
+                    const SizedBox(height: AppSpacing.sm),
+                    Expanded(
+                      child: ListView(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.sm,
+                        ),
+                        children: [
+                          for (var i = 0; i < _availableTabs.length; i++)
+                            Builder(
+                              builder: (ctx) {
+                                final (icon, label) =
+                                    _tabMeta(_availableTabs[i]);
+                                final selected = _tabs.index == i;
+                                return Padding(
+                                  padding: const EdgeInsets.only(bottom: 4),
+                                  child: Semantics(
+                                    button: true,
+                                    selected: selected,
+                                    label: label,
+                                    child: ListTile(
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      selected: selected,
+                                      selectedTileColor: AppColors.accent
+                                          .withValues(alpha: 0.12),
+                                      leading: Icon(
+                                        icon,
+                                        size: 20,
+                                        color: selected
+                                            ? AppColors.accent
+                                            : AppColors.muted,
+                                      ),
+                                      title: Text(
+                                        label,
+                                        style: TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: selected
+                                              ? FontWeight.w600
+                                              : FontWeight.w500,
+                                          color: selected
+                                              ? AppColors.text
+                                              : AppColors.muted,
+                                        ),
+                                      ),
+                                      onTap: () {
+                                        _tabs.animateTo(i);
+                                        Navigator.of(ctx).pop();
+                                      },
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                        ],
+                      ),
+                    ),
+                    const Divider(color: AppColors.line, height: 1),
+                    Padding(
+                      padding: const EdgeInsets.all(AppSpacing.sm),
+                      child: Column(
+                        children: [
+                          ListTile(
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            leading: const Icon(
+                              Icons.storefront_outlined,
+                              size: 20,
+                              color: AppColors.text,
+                            ),
+                            title: const Text(
+                              'View Storefront',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                            onTap: () {
+                              Navigator.of(context).pop();
+                              context.go('/');
+                            },
+                          ),
+                          ListTile(
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            leading: const Icon(
+                              Icons.logout_rounded,
+                              size: 20,
+                              color: AppColors.danger,
+                            ),
+                            title: const Text(
+                              'Sign Out',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w500,
+                                color: AppColors.danger,
+                              ),
+                            ),
+                            onTap: () async {
+                              Navigator.of(context).pop();
+                              await ref
+                                  .read(authControllerProvider.notifier)
+                                  .signOut();
+                              if (context.mounted) context.go('/');
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          : null,
       appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(112),
+        preferredSize: Size.fromHeight(isMobileNav ? 60 : 112),
         child: Material(
           color: AppColors.card,
           child: SafeArea(
@@ -135,9 +314,16 @@ class _OperationsScreenState extends ConsumerState<OperationsScreen>
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // Top bar row — locked to the exact 1120px grid of the cards below
-                SizedBox(
+                // Top bar row
+                Container(
                   height: 60,
+                  decoration: isMobileNav
+                      ? const BoxDecoration(
+                          border: Border(
+                            bottom: BorderSide(color: AppColors.line),
+                          ),
+                        )
+                      : null,
                   child: Center(
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 1120),
@@ -145,38 +331,65 @@ class _OperationsScreenState extends ConsumerState<OperationsScreen>
                         padding: EdgeInsets.symmetric(horizontal: horizontalPad),
                         child: Row(
                           children: [
-                            Container(
-                              width: 34,
-                              height: 34,
-                              decoration: BoxDecoration(
-                                color: AppColors.accent.withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: const Icon(
-                                Icons.bakery_dining_outlined,
-                                color: AppColors.accent,
-                                size: 20,
-                              ),
-                            ),
-                            const SizedBox(width: AppSpacing.sm),
-                            Expanded(
-                              child: Row(
-                                children: [
-                                  Flexible(
-                                    child: Text(
-                                      isCompact
-                                          ? 'Operations'
-                                          : 'Bakery Operations',
-                                      overflow: TextOverflow.ellipsis,
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .titleLarge
-                                          ?.copyWith(
-                                            fontSize: isCompact ? 18 : 22,
-                                          ),
-                                    ),
+                            if (isMobileNav) ...[
+                              Builder(
+                                builder: (ctx) => IconButton(
+                                  tooltip: 'Open navigation menu',
+                                  constraints: const BoxConstraints(
+                                    minWidth: 44,
+                                    minHeight: 44,
                                   ),
-                                  if (!isCompact) ...[
+                                  onPressed: () =>
+                                      Scaffold.of(ctx).openDrawer(),
+                                  icon: const Icon(Icons.menu_rounded),
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              Icon(
+                                activeIcon,
+                                size: 20,
+                                color: AppColors.accent,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  activeLabel,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .titleLarge
+                                      ?.copyWith(fontSize: 19),
+                                ),
+                              ),
+                            ] else ...[
+                              Container(
+                                width: 34,
+                                height: 34,
+                                decoration: BoxDecoration(
+                                  color:
+                                      AppColors.accent.withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: const Icon(
+                                  Icons.bakery_dining_outlined,
+                                  color: AppColors.accent,
+                                  size: 20,
+                                ),
+                              ),
+                              const SizedBox(width: AppSpacing.sm),
+                              Expanded(
+                                child: Row(
+                                  children: [
+                                    Flexible(
+                                      child: Text(
+                                        'Bakery Operations',
+                                        overflow: TextOverflow.ellipsis,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleLarge
+                                            ?.copyWith(fontSize: 22),
+                                      ),
+                                    ),
                                     const SizedBox(width: AppSpacing.sm),
                                     Container(
                                       padding: const EdgeInsets.symmetric(
@@ -194,12 +407,7 @@ class _OperationsScreenState extends ConsumerState<OperationsScreen>
                                         ),
                                       ),
                                       child: Text(
-                                        userName != null &&
-                                                userName.isNotEmpty &&
-                                                userName.toLowerCase() !=
-                                                    roleLabel.toLowerCase()
-                                            ? '$roleLabel · $userName'
-                                            : roleLabel,
+                                        roleChipText,
                                         style: const TextStyle(
                                           fontSize: 12,
                                           fontWeight: FontWeight.w600,
@@ -208,9 +416,9 @@ class _OperationsScreenState extends ConsumerState<OperationsScreen>
                                       ),
                                     ),
                                   ],
-                                ],
+                                ),
                               ),
-                            ),
+                            ],
                             IconButton(
                               tooltip: _showMillie
                                   ? 'Hide Millie'
@@ -229,17 +437,7 @@ class _OperationsScreenState extends ConsumerState<OperationsScreen>
                                     : AppColors.muted,
                               ),
                             ),
-                            if (isCompact)
-                              IconButton(
-                                tooltip: 'View storefront',
-                                constraints: const BoxConstraints(
-                                  minWidth: 44,
-                                  minHeight: 44,
-                                ),
-                                onPressed: () => context.go('/'),
-                                icon: const Icon(Icons.storefront_outlined),
-                              )
-                            else
+                            if (!isMobileNav) ...[
                               OutlinedButton.icon(
                                 onPressed: () => context.go('/'),
                                 style: OutlinedButton.styleFrom(
@@ -257,106 +455,83 @@ class _OperationsScreenState extends ConsumerState<OperationsScreen>
                                 ),
                                 label: const Text('Storefront'),
                               ),
-                            const SizedBox(width: AppSpacing.xs),
-                            IconButton(
-                              tooltip: 'Sign out',
-                              constraints: const BoxConstraints(
-                                minWidth: 44,
-                                minHeight: 44,
+                              const SizedBox(width: AppSpacing.xs),
+                              IconButton(
+                                tooltip: 'Sign out',
+                                constraints: const BoxConstraints(
+                                  minWidth: 44,
+                                  minHeight: 44,
+                                ),
+                                onPressed: () async {
+                                  await ref
+                                      .read(authControllerProvider.notifier)
+                                      .signOut();
+                                  if (context.mounted) context.go('/');
+                                },
+                                icon: const Icon(Icons.logout_rounded, size: 20),
                               ),
-                              onPressed: () async {
-                                await ref
-                                    .read(authControllerProvider.notifier)
-                                    .signOut();
-                                if (context.mounted) context.go('/');
-                              },
-                              icon: const Icon(Icons.logout_rounded, size: 20),
-                            ),
+                            ],
                           ],
                         ),
                       ),
                     ),
                   ),
                 ),
-                // TabBar row — sleek inline pill tabs aligned to the 1120px grid
-                Container(
-                  height: 52,
-                  decoration: const BoxDecoration(
-                    border: Border(
-                      top: BorderSide(color: AppColors.line),
-                      bottom: BorderSide(color: AppColors.line),
+                // Desktop TabBar row — sleek inline pill tabs aligned to the 1120px grid
+                if (!isMobileNav)
+                  Container(
+                    height: 52,
+                    decoration: const BoxDecoration(
+                      border: Border(
+                        top: BorderSide(color: AppColors.line),
+                        bottom: BorderSide(color: AppColors.line),
+                      ),
                     ),
-                  ),
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 1120),
-                      child: Stack(
-                        children: [
-                          Padding(
-                            padding: EdgeInsets.symmetric(
-                              horizontal: isCompact ? AppSpacing.sm : AppSpacing.lg,
-                              vertical: 7,
-                            ),
-                            child: Align(
-                              alignment: Alignment.centerLeft,
-                              child: TabBar(
-                                controller: _tabs,
-                                isScrollable: true,
-                                tabAlignment: TabAlignment.start,
-                                indicator: BoxDecoration(
-                                  color: AppColors.accent.withValues(alpha: 0.12),
-                                  borderRadius: BorderRadius.circular(999),
-                                  border: Border.all(
-                                    color:
-                                        AppColors.accent.withValues(alpha: 0.25),
-                                  ),
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 1120),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.lg,
+                            vertical: 7,
+                          ),
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: TabBar(
+                              controller: _tabs,
+                              isScrollable: true,
+                              tabAlignment: TabAlignment.start,
+                              indicator: BoxDecoration(
+                                color: AppColors.accent.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(999),
+                                border: Border.all(
+                                  color:
+                                      AppColors.accent.withValues(alpha: 0.25),
                                 ),
-                                indicatorSize: TabBarIndicatorSize.tab,
-                                splashBorderRadius: BorderRadius.circular(999),
-                                labelPadding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                ),
-                                labelColor: AppColors.text,
-                                unselectedLabelColor: AppColors.muted,
-                                dividerColor: Colors.transparent,
-                                labelStyle: const TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                                unselectedLabelStyle: const TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                                tabs: tabNames,
                               ),
+                              indicatorSize: TabBarIndicatorSize.tab,
+                              splashBorderRadius: BorderRadius.circular(999),
+                              labelPadding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                              ),
+                              labelColor: AppColors.text,
+                              unselectedLabelColor: AppColors.muted,
+                              dividerColor: Colors.transparent,
+                              labelStyle: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                              ),
+                              unselectedLabelStyle: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
+                              ),
+                              tabs: tabNames,
                             ),
                           ),
-                          if (isCompact)
-                            Positioned(
-                              right: 0,
-                              top: 0,
-                              bottom: 0,
-                              width: 28,
-                              child: IgnorePointer(
-                                child: DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    gradient: LinearGradient(
-                                      begin: Alignment.centerLeft,
-                                      end: Alignment.centerRight,
-                                      colors: [
-                                        AppColors.card.withValues(alpha: 0),
-                                        AppColors.card,
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
-                ),
               ],
             ),
           ),
