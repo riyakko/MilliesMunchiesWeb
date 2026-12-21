@@ -17,6 +17,7 @@ import '../theme/theme.dart';
 import '../widgets/gradient_button.dart';
 import '../widgets/add_to_cart_button.dart';
 import '../widgets/animated_cart_badge.dart';
+import '../widgets/artisan_backdrop.dart';
 import '../widgets/back_to_top_button.dart';
 import '../widgets/bookmark_button.dart';
 import '../widgets/checkout_voucher_selector.dart';
@@ -799,9 +800,10 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
           ),
         ],
       ),
-      body: Stack(
-        children: [
-          RepaintBoundary(
+      body: ArtisanBackdrop(
+        child: Stack(
+          children: [
+            RepaintBoundary(
             child: SingleChildScrollView(
               controller: _scrollController,
               child: Center(
@@ -864,6 +866,7 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
             ),
           ),
         ],
+      ),
       ),
     );
   }

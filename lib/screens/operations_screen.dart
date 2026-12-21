@@ -15,6 +15,7 @@ import '../theme/theme.dart';
 import '../models/ingredient.dart';
 import '../models/product_recipe.dart';
 import '../services/inventory_service.dart';
+import '../widgets/artisan_backdrop.dart';
 import '../widgets/millie_cat.dart';
 import '../widgets/status_pill.dart';
 
@@ -591,9 +592,10 @@ class _OperationsScreenState extends ConsumerState<OperationsScreen>
           ),
         ),
       ),
-      body: Stack(
-        children: [
-          TabBarView(
+      body: ArtisanBackdrop(
+        child: Stack(
+          children: [
+            TabBarView(
             controller: _tabs,
             children: [
               for (final tab in _availableTabs)
@@ -626,6 +628,7 @@ class _OperationsScreenState extends ConsumerState<OperationsScreen>
               ),
             ),
         ],
+      ),
       ),
     );
   }

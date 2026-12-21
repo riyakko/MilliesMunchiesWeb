@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../theme/theme.dart';
+import '../../widgets/artisan_backdrop.dart';
 import '../../widgets/content_container.dart';
 import '../../widgets/gradient_button.dart';
 import 'auth_controller.dart';
@@ -412,8 +413,9 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
           ),
         ),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxl),
+      body: ArtisanBackdrop(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxl),
         child: ContentContainer(
           maxWidth: 480,
           child: Card(
@@ -847,6 +849,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
             ),
           ),
         ),
+      ),
       ),
     );
   }
