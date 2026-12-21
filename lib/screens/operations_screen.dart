@@ -15,6 +15,7 @@ import '../theme/theme.dart';
 import '../models/ingredient.dart';
 import '../models/product_recipe.dart';
 import '../services/inventory_service.dart';
+import '../widgets/millie_cat.dart';
 import '../widgets/status_pill.dart';
 
 enum OperationsTab {
@@ -41,6 +42,9 @@ class _OperationsScreenState extends ConsumerState<OperationsScreen>
   late final TabController _tabs;
   late final bool _isAdmin;
   late final List<OperationsTab> _availableTabs;
+  final ValueNotifier<MillieCatEvent?> _millieEvents = ValueNotifier(null);
+  bool _showMillie = true;
+  DateTime _lastMillieQuipAt = DateTime.fromMillisecondsSinceEpoch(0);
 
   @override
   void initState() {
@@ -62,11 +66,32 @@ class _OperationsScreenState extends ConsumerState<OperationsScreen>
       initialIndex: requestedIndex < 0 ? 0 : requestedIndex,
       vsync: this,
     );
+    _tabs.addListener(_onTabChanged);
+  }
+
+  void _onTabChanged() {
+    if (_tabs.indexIsChanging || !_showMillie) return;
+    final now = DateTime.now();
+    if (now.difference(_lastMillieQuipAt).inSeconds < 5) return;
+    _lastMillieQuipAt = now;
+    final tab = _availableTabs[_tabs.index];
+    final line = switch (tab) {
+      OperationsTab.dashboard => 'Checking the numbers? Good. Keep it moving.',
+      OperationsTab.orders => 'Pending orders won’t bake themselves.',
+      OperationsTab.menu => 'Touch the menu carefully. I approved those recipes.',
+      OperationsTab.inventory => 'Count the flour twice. Don’t run out.',
+      OperationsTab.vouchers => 'Don’t give away too many discounts.',
+      OperationsTab.delivery => 'Make sure the cookies arrive warm.',
+      OperationsTab.stock => 'Low stock is unacceptable. Restock it.',
+    };
+    _millieEvents.value = MillieCatEvent(line: line);
   }
 
   @override
   void dispose() {
+    _tabs.removeListener(_onTabChanged);
     _tabs.dispose();
+    _millieEvents.dispose();
     super.dispose();
   }
 
@@ -169,6 +194,16 @@ class _OperationsScreenState extends ConsumerState<OperationsScreen>
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: _showMillie ? 'Hide Millie' : 'Summon Millie',
+            constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+            onPressed: () => setState(() => _showMillie = !_showMillie),
+            icon: Icon(
+              _showMillie ? Icons.pets : Icons.pets_outlined,
+              size: 20,
+              color: _showMillie ? AppColors.accent : AppColors.muted,
+            ),
+          ),
           if (isCompact)
             IconButton(
               tooltip: 'View storefront',
@@ -234,19 +269,31 @@ class _OperationsScreenState extends ConsumerState<OperationsScreen>
           ),
         ),
       ),
-      body: TabBarView(
-        controller: _tabs,
+      body: Stack(
         children: [
-          for (final tab in _availableTabs)
-            switch (tab) {
-              OperationsTab.dashboard => const AdminDashboardPanel(),
-              OperationsTab.orders => _OrdersPanel(activeOnly: !_isAdmin),
-              OperationsTab.menu => const _MenuPanel(),
-              OperationsTab.inventory => const AdminInventoryPanel(),
-              OperationsTab.vouchers => const AdminVoucherPanel(),
-              OperationsTab.delivery => const AdminDeliveryPanel(),
-              OperationsTab.stock => const _StockPanel(),
-            },
+          TabBarView(
+            controller: _tabs,
+            children: [
+              for (final tab in _availableTabs)
+                switch (tab) {
+                  OperationsTab.dashboard => const AdminDashboardPanel(),
+                  OperationsTab.orders => _OrdersPanel(activeOnly: !_isAdmin),
+                  OperationsTab.menu => const _MenuPanel(),
+                  OperationsTab.inventory => const AdminInventoryPanel(),
+                  OperationsTab.vouchers => const AdminVoucherPanel(),
+                  OperationsTab.delivery => const AdminDeliveryPanel(),
+                  OperationsTab.stock => const _StockPanel(),
+                },
+            ],
+          ),
+          if (_showMillie)
+            Positioned.fill(
+              child: MillieCatOverlay(
+                eventNotifier: _millieEvents,
+                adminMode: true,
+                floorBottom: 10,
+              ),
+            ),
         ],
       ),
     );
@@ -965,48 +1012,84 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: AppSpacing.md,
-                runSpacing: AppSpacing.sm,
-                children: [
-                  Text(
-                    '${_products.length} menu items',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  Wrap(
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: AppSpacing.sm,
-                    runSpacing: AppSpacing.sm,
-                    children: [
-                      IconButton(
-                        tooltip: 'Refresh menu',
-                        constraints:
-                            const BoxConstraints(minWidth: 44, minHeight: 44),
-                        onPressed: _loading ? null : _loadMenu,
-                        icon: const Icon(Icons.refresh),
+              if (isCompact) ...[
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '${_products.length} menu items',
+                        style: Theme.of(context).textTheme.titleMedium,
                       ),
-                      OutlinedButton.icon(
+                    ),
+                    IconButton(
+                      tooltip: 'Refresh menu',
+                      constraints:
+                          const BoxConstraints(minWidth: 44, minHeight: 44),
+                      onPressed: _loading ? null : _loadMenu,
+                      icon: const Icon(Icons.refresh),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
                         onPressed: ref.read(inventoryServiceProvider) == null
                             ? null
                             : _editCookieFlavorRecipes,
                         icon: const Icon(Icons.cookie_outlined, size: 18),
                         label: const Text('Cookie recipes'),
                       ),
-                      FilledButton.icon(
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: FilledButton.icon(
                         onPressed:
                             _categories.isEmpty ? null : () => _editProduct(),
                         icon: const Icon(Icons.add, size: 18),
                         label: const Text('Add item'),
                       ),
-                    ],
-                  ),
-                ],
-              ),
+                    ),
+                  ],
+                ),
+              ] else
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '${_products.length} menu items',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Refresh menu',
+                      constraints:
+                          const BoxConstraints(minWidth: 44, minHeight: 44),
+                      onPressed: _loading ? null : _loadMenu,
+                      icon: const Icon(Icons.refresh),
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    OutlinedButton.icon(
+                      onPressed: ref.read(inventoryServiceProvider) == null
+                          ? null
+                          : _editCookieFlavorRecipes,
+                      icon: const Icon(Icons.cookie_outlined, size: 18),
+                      label: const Text('Cookie recipes'),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    FilledButton.icon(
+                      onPressed:
+                          _categories.isEmpty ? null : () => _editProduct(),
+                      icon: const Icon(Icons.add, size: 18),
+                      label: const Text('Add item'),
+                    ),
+                  ],
+                ),
               const SizedBox(height: AppSpacing.md),
               Expanded(
-                child: _loading
+                child: ClipRect(
+                  child: _loading
                     ? const Center(child: CircularProgressIndicator())
                     : _error != null
                         ? _PanelMessage(message: _error!, onRetry: _loadMenu)
@@ -1057,6 +1140,7 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
                                   );
                                 },
                               ),
+                ),
               ),
             ],
           ),

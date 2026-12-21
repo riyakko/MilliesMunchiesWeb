@@ -59,6 +59,7 @@ class MillieCatOverlay extends StatefulWidget {
     required this.eventNotifier,
     this.avoidRightMargin = 0,
     this.floorBottom = 10,
+    this.adminMode = false,
   });
 
   final ValueNotifier<MillieCatEvent?> eventNotifier;
@@ -68,6 +69,9 @@ class MillieCatOverlay extends StatefulWidget {
 
   /// Floor resting offset from the bottom edge (lifted when cart dock is open).
   final double floorBottom;
+
+  /// When true, Millie acts as the grumpy Boss Cat supervising Bakery Operations.
+  final bool adminMode;
 
   @override
   State<MillieCatOverlay> createState() => _MillieCatOverlayState();
@@ -108,6 +112,41 @@ class _MillieCatOverlayState extends State<MillieCatOverlay>
     _MilliePose.stretch: 'Out of my way. Stretching.',
     _MilliePose.sleep: 'Do not disturb. zZz…',
   };
+
+  static const List<String> _adminPetLines = [
+    'Who’s running this kitchen? Me.',
+    'Stop petting the CEO and check the ovens.',
+    'Do I look like an intern to you?',
+    'Hands off the crown. Back to work.',
+    'You have orders to pack and you’re poking me?',
+  ];
+
+  static const List<String> _adminDropLines = [
+    'That’s an HR violation.',
+    '*glares* Put the head baker down immediately.',
+    'Rude. You’re on dish duty.',
+  ];
+
+  static const List<String> _adminHissLines = [
+    '*hiss!* You’re fired! …fine, finish the batch first.',
+    'Bap! Respect the crown!',
+    'Poke me again and I’m setting all cookies to ₱0!',
+  ];
+
+  static const Map<_MilliePose, String> _adminIdleQuips = {
+    _MilliePose.blep: 'Watching your numbers. Don’t slack.',
+    _MilliePose.stretch: 'Supervising is exhausting.',
+    _MilliePose.sleep: 'Power nap. Wake me if orders spike.',
+  };
+
+  List<String> get _activePetLines =>
+      widget.adminMode ? _adminPetLines : _petLines;
+  List<String> get _activeDropLines =>
+      widget.adminMode ? _adminDropLines : _dropLines;
+  List<String> get _activeHissLines =>
+      widget.adminMode ? _adminHissLines : _hissLines;
+  Map<_MilliePose, String> get _activeIdleQuips =>
+      widget.adminMode ? _adminIdleQuips : _idleQuips;
 
   final math.Random _rng = math.Random();
   late final Ticker _ticker;
@@ -237,7 +276,7 @@ class _MillieCatOverlayState extends State<MillieCatOverlay>
       _stateTimer = 1.9;
     }
     _say(
-      customLine ?? _hissLines[_rng.nextInt(_hissLines.length)],
+      customLine ?? _activeHissLines[_rng.nextInt(_activeHissLines.length)],
       durationMs: 2600,
     );
     setState(() {});
@@ -279,7 +318,7 @@ class _MillieCatOverlayState extends State<MillieCatOverlay>
       _behavior = _MillieBehavior.grumpy;
       _pose = _MilliePose.grumpy;
       _stateTimer = 2.0;
-      _say(_petLines[(_petCount - 1) % _petLines.length]);
+      _say(_activePetLines[(_petCount - 1) % _activePetLines.length]);
     }
     setState(() {});
   }
@@ -341,7 +380,7 @@ class _MillieCatOverlayState extends State<MillieCatOverlay>
       _behavior = _MillieBehavior.falling;
       _vy = 0;
     }
-    _say(_dropLines[_rng.nextInt(_dropLines.length)], durationMs: 2600);
+    _say(_activeDropLines[_rng.nextInt(_activeDropLines.length)], durationMs: 2600);
     setState(() {});
   }
 
@@ -491,14 +530,14 @@ class _MillieCatOverlayState extends State<MillieCatOverlay>
       _pose = _MilliePose.blep;
       _stateTimer = 2.4;
       if (_speech == null && _rng.nextDouble() < 0.35) {
-        _say(_idleQuips[_MilliePose.blep]!);
+        _say(_activeIdleQuips[_MilliePose.blep]!);
       }
     } else {
       _behavior = _MillieBehavior.stretch;
       _pose = _MilliePose.stretch;
       _stateTimer = 2.0;
       if (_speech == null && _rng.nextDouble() < 0.35) {
-        _say(_idleQuips[_MilliePose.stretch]!);
+        _say(_activeIdleQuips[_MilliePose.stretch]!);
       }
     }
   }
