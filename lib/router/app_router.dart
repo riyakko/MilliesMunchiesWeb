@@ -8,6 +8,7 @@ import '../features/auth/reset_password_screen.dart';
 import '../screens/checkout_screen.dart';
 import '../screens/customer_orders_screen.dart';
 import '../screens/customer_settings_screen.dart';
+import '../screens/guest_order_tracker_screen.dart';
 import '../screens/operations_screen.dart';
 import '../screens/storefront_home_screen.dart';
 
@@ -94,6 +95,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/orders',
         builder: (context, state) => const CustomerOrdersScreen(),
+      ),
+      GoRoute(
+        path: '/track-order',
+        builder: (context, state) => GuestOrderTrackerScreen(
+          initialOrderId: int.tryParse(state.uri.queryParameters['id'] ?? ''),
+        ),
       ),
       GoRoute(
         path: '/checkout',

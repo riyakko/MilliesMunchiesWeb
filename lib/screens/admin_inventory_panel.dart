@@ -269,16 +269,22 @@ class _AdminInventoryPanelState extends ConsumerState<AdminInventoryPanel> {
     InventoryService service, [
     Ingredient? ingredient,
   ]) async {
-    final saved = await showDialog<bool>(
+    final bakeryService = ref.read(bakeryServiceProvider);
+    final result = await showDialog<({bool saved, int syncedProducts, String category})>(
       context: context,
       builder: (context) => _IngredientEditor(
         service: service,
+        bakeryService: bakeryService,
         ingredient: ingredient,
       ),
     );
-    if (saved == true && mounted) {
-      _showMessage(
-          ingredient == null ? 'Ingredient added.' : 'Ingredient saved.');
+    if (result?.saved == true && mounted) {
+      final base =
+          ingredient == null ? 'Ingredient added.' : 'Ingredient saved.';
+      final msg = result!.syncedProducts > 0
+          ? '$base Auto-added to ${result.syncedProducts} ${result.category} ${result.syncedProducts == 1 ? 'treat' : 'treats'}.'
+          : base;
+      _showMessage(msg);
     }
   }
 
@@ -717,9 +723,14 @@ class _IngredientStatusBadge extends StatelessWidget {
 }
 
 class _IngredientEditor extends StatefulWidget {
-  const _IngredientEditor({required this.service, this.ingredient});
+  const _IngredientEditor({
+    required this.service,
+    this.bakeryService,
+    this.ingredient,
+  });
 
   final InventoryService service;
+  final BakeryService? bakeryService;
   final Ingredient? ingredient;
 
   @override
@@ -727,12 +738,22 @@ class _IngredientEditor extends StatefulWidget {
 }
 
 class _IngredientEditorState extends State<_IngredientEditor> {
+  static const _knownCategories = [
+    'Cookies',
+    'Red Velvet Selection',
+    'Cinnamon Rolls',
+    'Muffins',
+    'Cookie Box Specials',
+    'Cheesecake',
+  ];
+
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _name;
   late final TextEditingController _category;
   late final TextEditingController _quantity;
   late final TextEditingController _unit;
   late final TextEditingController _minimum;
+  bool _syncToCategoryProducts = true;
   bool _saving = false;
 
   @override
@@ -781,9 +802,49 @@ class _IngredientEditorState extends State<_IngredientEditor> {
                   const SizedBox(height: 16),
                   TextFormField(
                     controller: _category,
+                    onChanged: (_) => setState(() {}),
                     decoration:
                         const InputDecoration(labelText: 'Category (optional)'),
                   ),
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final cat in _knownCategories)
+                          ChoiceChip(
+                            visualDensity: VisualDensity.compact,
+                            label: Text(cat, style: const TextStyle(fontSize: 12)),
+                            selected: _category.text.trim().toLowerCase() ==
+                                cat.toLowerCase(),
+                            onSelected: (selected) => setState(() {
+                              _category.text = selected ? cat : '';
+                            }),
+                          ),
+                      ],
+                    ),
+                  ),
+                  if (_category.text.trim().isNotEmpty &&
+                      widget.bakeryService != null) ...[
+                    const SizedBox(height: 8),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      value: _syncToCategoryProducts,
+                      onChanged: (v) =>
+                          setState(() => _syncToCategoryProducts = v),
+                      title: Text(
+                        'Auto-add to all ${_category.text.trim()} treats',
+                        style: const TextStyle(fontSize: 13),
+                      ),
+                      subtitle: const Text(
+                        'Pastes this ingredient into matching products automatically.',
+                        style: TextStyle(fontSize: 11.5),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 16),
                   TextFormField(
                     controller: _quantity,
@@ -821,7 +882,7 @@ class _IngredientEditorState extends State<_IngredientEditor> {
         actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
         actions: [
           TextButton(
-            onPressed: _saving ? null : () => Navigator.pop(context, false),
+            onPressed: _saving ? null : () => Navigator.pop(context),
             child: const Text('Cancel'),
           ),
           FilledButton(
@@ -856,7 +917,26 @@ class _IngredientEditorState extends State<_IngredientEditor> {
         unit: _unit.text,
         minimumQuantity: double.parse(_minimum.text.trim()),
       );
-      if (mounted) Navigator.pop(context, true);
+      var synced = 0;
+      final cat = _category.text.trim();
+      if (_syncToCategoryProducts &&
+          cat.isNotEmpty &&
+          widget.bakeryService != null) {
+        try {
+          synced = await widget.bakeryService!.appendIngredientToCategoryProducts(
+            category: cat,
+            ingredientName: _name.text.trim(),
+          );
+        } catch (_) {
+          // Don't fail ingredient save if product sync hits RLS/network error.
+        }
+      }
+      if (mounted) {
+        Navigator.pop(
+          context,
+          (saved: true, syncedProducts: synced, category: cat),
+        );
+      }
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

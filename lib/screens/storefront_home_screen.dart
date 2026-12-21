@@ -676,6 +676,13 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
               constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
               onPressed: () => context.push('/orders'),
               icon: const Icon(Icons.receipt_long_outlined),
+            )
+          else if (!auth.isAuthenticated)
+            IconButton(
+              tooltip: 'Track Order',
+              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+              onPressed: () => context.push('/track-order'),
+              icon: const Icon(Icons.local_shipping_outlined),
             ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 2),
@@ -719,6 +726,7 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
                       if (value == 'admin') context.push('/admin');
                       if (value == 'menu') context.push('/staff/menu');
                       if (value == 'orders') context.push('/orders');
+                      if (value == 'settings') context.push('/settings');
                       if (value == 'logout') {
                         await ref
                             .read(authControllerProvider.notifier)
@@ -763,6 +771,11 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
                         const PopupMenuItem(
                           value: 'orders',
                           child: Text('My Orders'),
+                        ),
+                      if (auth.isCustomer)
+                        const PopupMenuItem(
+                          value: 'settings',
+                          child: Text('Profile & Settings'),
                         ),
                       const PopupMenuItem(
                         value: 'logout',
@@ -908,17 +921,26 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
                 onTap: () => context.push('/admin'),
               ),
             const Divider(),
-            if (!auth.isAuthenticated)
+            if (!auth.isAuthenticated) ...[
+              _DrawerLink(
+                label: 'Track Order',
+                onTap: () => context.push('/track-order'),
+              ),
               _DrawerLink(
                 label: 'Login / Sign Up',
                 onTap: () => context.push('/login'),
-              )
-            else ...[
-              if (auth.isCustomer)
+              ),
+            ] else ...[
+              if (auth.isCustomer) ...[
                 _DrawerLink(
                   label: 'My Orders',
                   onTap: () => context.push('/orders'),
                 ),
+                _DrawerLink(
+                  label: 'Profile & Settings',
+                  onTap: () => context.push('/settings'),
+                ),
+              ],
               _DrawerLink(
                 label: 'Sign Out (${auth.profile?.username ?? 'Account'})',
                 onTap: () async {
@@ -1735,8 +1757,14 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
                     () => _scrollTo(_boxKey, section: 'Bakery Box'),
                   ),
                   _FooterLink(
-                    'My Orders',
-                    () => context.push('/orders'),
+                    ref.read(authControllerProvider).isAuthenticated
+                        ? 'My Orders'
+                        : 'Track Order',
+                    () => context.push(
+                      ref.read(authControllerProvider).isAuthenticated
+                          ? '/orders'
+                          : '/track-order',
+                    ),
                   ),
                   _FooterLink(
                     'FAQs',

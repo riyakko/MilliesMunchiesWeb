@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../features/auth/auth_controller.dart';
 import '../theme/theme.dart';
+import '../widgets/artisan_backdrop.dart';
 import '../widgets/content_container.dart';
 
 class CustomerSettingsScreen extends ConsumerStatefulWidget {
@@ -70,30 +71,42 @@ class _CustomerSettingsScreenState
       appBar: AppBar(
         leading: IconButton(
           tooltip: 'Back to storefront',
-          onPressed: () => context.go('/'),
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+          onPressed: () => context.canPop() ? context.pop() : context.go('/'),
           icon: const Icon(Icons.arrow_back),
         ),
-        title: const Text('Customer Settings'),
+        title: const Text('Profile & Settings'),
+        actions: [
+          TextButton.icon(
+            onPressed: () => context.push('/orders'),
+            icon: const Icon(Icons.receipt_long_outlined, size: 18),
+            label: const Text('My Orders'),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+        ],
       ),
-      body: ContentContainer(
-        maxWidth: 620,
-        child: Card(
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.xl),
-            child: Form(
-              key: _formKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text('Your profile',
-                      style: Theme.of(context).textTheme.headlineSmall),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    'Keep your contact and delivery details up to date for faster checkout.',
-                    style: AppText.muted,
-                  ),
-                  const SizedBox(height: AppSpacing.xl),
+      body: ArtisanBackdrop(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
+          child: ContentContainer(
+            maxWidth: 620,
+            child: Card(
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.xl),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text('Your profile',
+                          style: Theme.of(context).textTheme.headlineSmall),
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        'Keep your contact and delivery details up to date for faster checkout.',
+                        style: AppText.muted,
+                      ),
+                      const SizedBox(height: AppSpacing.xl),
                   TextFormField(
                     initialValue: auth.user?.email ?? '',
                     readOnly: true,
@@ -230,11 +243,53 @@ class _CustomerSettingsScreenState
                         : const Icon(Icons.save_outlined),
                     label: Text(_saving ? 'Saving…' : 'Save settings'),
                   ),
+                  const Divider(height: AppSpacing.xxl),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Password & Security',
+                              style: Theme.of(context).textTheme.titleSmall,
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Send a password reset link to your email.',
+                              style: AppText.muted.copyWith(fontSize: 12.5),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.md),
+                      OutlinedButton(
+                        onPressed: () async {
+                          final email = auth.user?.email;
+                          if (email == null || email.isEmpty) return;
+                          final sent = await ref
+                              .read(authControllerProvider.notifier)
+                              .sendPasswordResetEmail(email);
+                          if (!context.mounted) return;
+                          final msg = sent
+                              ? 'Password reset link sent to $email.'
+                              : ref.read(authControllerProvider).errorMessage ??
+                                  'Could not send reset link.';
+                          ScaffoldMessenger.of(context)
+                            ..hideCurrentSnackBar()
+                            ..showSnackBar(SnackBar(content: Text(msg)));
+                        },
+                        child: const Text('Reset password'),
+                      ),
+                    ],
+                  ),
                 ],
               ),
             ),
           ),
         ),
+      ),
+      ),
       ),
     );
   }

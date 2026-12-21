@@ -8,6 +8,7 @@ import '../services/bakery_service.dart';
 import '../theme/theme.dart';
 import '../widgets/cancel_order_dialog.dart';
 import '../widgets/content_container.dart';
+import '../widgets/delivery_map_tracker.dart';
 import '../widgets/status_pill.dart';
 
 class CustomerOrdersScreen extends ConsumerStatefulWidget {
@@ -391,6 +392,15 @@ class _OrderCard extends StatelessWidget {
               cancellationReason: order.cancellationReason,
               cancelledBy: order.cancelledBy,
             ),
+            if (!_isOrderClosed(order.status)) ...[
+              const SizedBox(height: AppSpacing.md),
+              DeliveryMapTracker(
+                status: order.status,
+                isPickup: order.fulfillmentMethod == 'pickup',
+                deliveryZoneName: order.deliveryZoneName,
+                customerAddress: order.customerAddress,
+              ),
+            ],
             const Divider(height: AppSpacing.xl),
             for (final item in order.items)
               Padding(
@@ -463,6 +473,14 @@ class _OrderCard extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  static bool _isOrderClosed(String status) {
+    final lower = status.trim().toLowerCase();
+    return lower.contains('cancel') ||
+        lower.contains('complete') ||
+        lower.contains('deliver') ||
+        lower.contains('picked');
   }
 
   String _money(double amount) => NumberFormat.currency(

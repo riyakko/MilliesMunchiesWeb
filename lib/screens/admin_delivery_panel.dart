@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../models/delivery_zone.dart';
 import '../services/bakery_service.dart';
 import '../theme/theme.dart';
+import '../widgets/delivery_map_tracker.dart';
 
 class AdminDeliveryPanel extends ConsumerStatefulWidget {
   const AdminDeliveryPanel({super.key});
@@ -182,6 +183,31 @@ class _AdminDeliveryPanelState extends ConsumerState<AdminDeliveryPanel> {
                       ],
                     ),
                     const SizedBox(height: AppSpacing.sm),
+                    // Quick-add Philippine (Luzon) regional presets
+                    if (service != null)
+                      _LuzonRegionQuickAdd(
+                        existingZones: _zones,
+                        onAddRegion: (region) async {
+                          try {
+                            await service.saveDeliveryZone(
+                              name: region.name,
+                              fee: region.suggestedFee,
+                              description:
+                                  '${region.regionGroup} · Est. ${region.etaLabel}',
+                              isActive: true,
+                            );
+                            await _load();
+                            if (mounted) {
+                              _showMessage('Added ${region.name}.');
+                            }
+                          } catch (error) {
+                            if (mounted) {
+                              _showMessage(friendlyServiceError(error));
+                            }
+                          }
+                        },
+                      ),
+                    const SizedBox(height: AppSpacing.sm),
                     if (_zones.isEmpty)
                       Card(
                         child: Padding(
@@ -229,6 +255,34 @@ class _AdminDeliveryPanelState extends ConsumerState<AdminDeliveryPanel> {
                           );
                         },
                       ),
+                    const SizedBox(height: AppSpacing.lg),
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(AppSpacing.lg),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Philippines (Luzon) delivery map preview',
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Live OpenStreetMap route preview from Millie’s Kitchen to your configured Luzon delivery area.',
+                              style: AppText.muted.copyWith(fontSize: 12.5),
+                            ),
+                            const SizedBox(height: AppSpacing.md),
+                            DeliveryMapTracker(
+                              status: 'Out for delivery',
+                              deliveryZoneName: _zones.isNotEmpty
+                                  ? _zones.first.name
+                                  : 'Metro Manila (NCR)',
+                              height: 230,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   ],
                 ),
     ),
@@ -410,6 +464,53 @@ class _DeliveryZoneEditorState extends State<_DeliveryZoneEditor> {
           FilledButton(onPressed: _save, child: const Text('Save')),
         ],
       );
+}
+
+class _LuzonRegionQuickAdd extends StatelessWidget {
+  const _LuzonRegionQuickAdd({
+    required this.existingZones,
+    required this.onAddRegion,
+  });
+
+  final List<DeliveryZone> existingZones;
+  final Future<void> Function(LuzonDeliveryRegion region) onAddRegion;
+
+  @override
+  Widget build(BuildContext context) {
+    final existingNames = existingZones
+        .map((z) => z.name.trim().toLowerCase())
+        .toSet();
+    final remaining = kLuzonDeliveryRegions
+        .where((r) => !existingNames.contains(r.name.toLowerCase()))
+        .toList();
+    if (remaining.isEmpty) return const SizedBox.shrink();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Quick-add Philippine (Luzon) regions:',
+          style: AppText.muted.copyWith(fontSize: 12.5),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final region in remaining)
+              ActionChip(
+                avatar: const Icon(Icons.add_location_alt_outlined, size: 16),
+                label: Text(
+                  '${region.name} · ₱${region.suggestedFee.toStringAsFixed(0)}',
+                  style: const TextStyle(fontSize: 12),
+                ),
+                onPressed: () => onAddRegion(region),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
 }
 
 class _PanelMessage extends StatelessWidget {

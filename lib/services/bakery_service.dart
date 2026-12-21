@@ -642,6 +642,62 @@ class BakeryService {
     }
   }
 
+  Future<int> appendIngredientToCategoryProducts({
+    required String category,
+    required String ingredientName,
+  }) async {
+    final trimmedCategory = category.trim();
+    final trimmedIngredient = ingredientName.trim();
+    if (trimmedCategory.isEmpty || trimmedIngredient.isEmpty) return 0;
+
+    final rows = await _client
+        .from('products')
+        .select('id, category, ingredients');
+    var updated = 0;
+    for (final row in rows) {
+      final prodCategory = (row['category'] as String? ?? '').trim();
+      if (prodCategory.toLowerCase() != trimmedCategory.toLowerCase()) continue;
+      final existing = (row['ingredients'] as List<dynamic>? ?? const [])
+          .map((e) => e.toString().trim())
+          .where((e) => e.isNotEmpty)
+          .toList();
+      final alreadyPresent = existing.any(
+        (e) => e.toLowerCase() == trimmedIngredient.toLowerCase(),
+      );
+      if (alreadyPresent) continue;
+      existing.add(trimmedIngredient);
+      await _client
+          .from('products')
+          .update({'ingredients': existing})
+          .eq('id', (row['id'] as num).toInt());
+      updated++;
+    }
+    return updated;
+  }
+
+  Future<BakeryOrder?> lookupGuestOrder({
+    required int orderId,
+    required String contact,
+  }) async {
+    try {
+      final result = await _client.rpc<dynamic>(
+        'lookup_guest_order',
+        params: {
+          'p_order_id': orderId,
+          'p_contact': contact.trim(),
+        },
+      );
+      if (result == null) return null;
+      return BakeryOrder.fromMap(Map<String, dynamic>.from(result as Map));
+    } on PostgrestException catch (error) {
+      if (error.code == 'PGRST202' ||
+          error.message.toLowerCase().contains('lookup_guest_order')) {
+        return null;
+      }
+      rethrow;
+    }
+  }
+
   Future<int> placeOrder({
     required List<Map<String, dynamic>> items,
     required List<Map<String, dynamic>> customBoxes,

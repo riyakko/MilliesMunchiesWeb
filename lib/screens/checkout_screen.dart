@@ -11,6 +11,7 @@ import '../services/bakery_service.dart';
 import '../theme/theme.dart';
 import '../widgets/checkout_voucher_selector.dart';
 import '../widgets/success_check_dialog.dart';
+import 'guest_order_tracker_screen.dart';
 
 class CheckoutScreen extends ConsumerStatefulWidget {
   const CheckoutScreen({super.key});
@@ -178,13 +179,40 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
           }
         }
       }
-      await service.placeOrder(
+      final snapshotItems = [
+        for (final line in cart.values)
+          {
+            'product_name': line.name,
+            'quantity': line.quantity,
+            'price': line.price,
+            'line_total': line.price * line.quantity,
+          },
+      ];
+      final subtotalVal = cart.values.fold<double>(
+        0,
+        (total, line) => total + line.price * line.quantity,
+      );
+      final deliveryFeeVal = _selectedDeliveryFee;
+      final discountVal = auth.isAuthenticated
+          ? (_selectedVoucher?.discountFor(
+                subtotalVal,
+                deliveryFee: deliveryFeeVal,
+              ) ??
+              0)
+          : 0.0;
+      final orderTotal =
+          (subtotalVal + deliveryFeeVal - discountVal).clamp(0, double.infinity).toDouble();
+      final selectedZone = _deliveryZones
+          .where((z) => z.id == _selectedDeliveryZoneId)
+          .firstOrNull;
+      final normalizedPhone =
+          AuthController.normalizePhoneNumber(_phoneController.text) ??
+              _phoneController.text.trim();
+      final orderId = await service.placeOrder(
         items: items,
         customBoxes: customBoxes,
         customerName: _nameController.text.trim(),
-        customerPhone:
-            AuthController.normalizePhoneNumber(_phoneController.text) ??
-                _phoneController.text.trim(),
+        customerPhone: normalizedPhone,
         customerAddress: _fulfillmentMethod == 'pickup'
             ? _pickupInstructions
             : _addressController.text.trim(),
@@ -197,14 +225,36 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         fulfillmentMethod: _fulfillmentMethod,
         deliveryZoneId: _selectedDeliveryZoneId,
       );
+      if (!auth.isAuthenticated) {
+        await saveRecentGuestOrder(
+          orderId: orderId,
+          contact: normalizedPhone.isNotEmpty
+              ? normalizedPhone
+              : _emailController.text.trim(),
+          customerName: _nameController.text.trim(),
+          total: orderTotal,
+          fulfillmentMethod: _fulfillmentMethod,
+          deliveryZoneName: selectedZone?.name,
+          customerAddress: _addressController.text.trim(),
+          deliveryDate: DateFormat('yyyy-MM-dd').format(_deliveryDate),
+          deliveryTime: _deliveryTime,
+          items: snapshotItems,
+        );
+      }
       ref.read(cartControllerProvider.notifier).clear();
       if (mounted) {
         final viewOrders = await showOrderSuccessDialog(
           context,
-          isAuthenticated: auth.isAuthenticated,
+          isAuthenticated: true,
         );
         if (mounted) {
-          context.go(auth.isAuthenticated && viewOrders ? '/orders' : '/');
+          if (viewOrders) {
+            context.go(
+              auth.isAuthenticated ? '/orders' : '/track-order?id=$orderId',
+            );
+          } else {
+            context.go('/');
+          }
         }
       }
     } catch (error) {
