@@ -64,12 +64,12 @@ class _AdminDashboardPanelState extends ConsumerState<AdminDashboardPanel> {
       onRefresh: _loadMetrics,
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1320),
+          constraints: const BoxConstraints(maxWidth: 1120),
           child: LayoutBuilder(
             builder: (context, constraints) {
               final maxW = constraints.maxWidth;
-              final isDesktopWide = maxW >= 1180;
-              final isMedium = maxW >= 740 && maxW < 1180;
+              final isDesktopWide = maxW >= 1040;
+              final isMedium = maxW >= 740 && maxW < 1040;
               final trendCard = _ChartCard(
                 title: 'Completed revenue trend',
                 child: trend.isEmpty
@@ -307,7 +307,7 @@ class _SalesSummarySection extends StatelessWidget {
             LayoutBuilder(
               builder: (context, constraints) {
                 final w = constraints.maxWidth;
-                if (w >= 1080) {
+                if (w >= 980) {
                   return Row(
                     children: [
                       for (var index = 0; index < cards.length; index++) ...[

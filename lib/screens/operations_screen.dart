@@ -377,7 +377,7 @@ class _OrdersPanelState extends ConsumerState<_OrdersPanel> {
     final isCompact = MediaQuery.sizeOf(context).width < 600;
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 1160),
+        constraints: const BoxConstraints(maxWidth: 1120),
         child: Padding(
           padding: EdgeInsets.all(isCompact ? AppSpacing.md : AppSpacing.lg),
           child: Column(
@@ -956,60 +956,111 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      child: Column(
-        children: [
-          Row(
+    final isCompact = MediaQuery.sizeOf(context).width < 600;
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1120),
+        child: Padding(
+          padding: EdgeInsets.all(isCompact ? AppSpacing.md : AppSpacing.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: AppSpacing.md,
+                runSpacing: AppSpacing.sm,
+                children: [
+                  Text(
+                    '${_products.length} menu items',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: AppSpacing.sm,
+                    runSpacing: AppSpacing.sm,
+                    children: [
+                      IconButton(
+                        tooltip: 'Refresh menu',
+                        constraints:
+                            const BoxConstraints(minWidth: 44, minHeight: 44),
+                        onPressed: _loading ? null : _loadMenu,
+                        icon: const Icon(Icons.refresh),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: ref.read(inventoryServiceProvider) == null
+                            ? null
+                            : _editCookieFlavorRecipes,
+                        icon: const Icon(Icons.cookie_outlined, size: 18),
+                        label: const Text('Cookie recipes'),
+                      ),
+                      FilledButton.icon(
+                        onPressed:
+                            _categories.isEmpty ? null : () => _editProduct(),
+                        icon: const Icon(Icons.add, size: 18),
+                        label: const Text('Add item'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.md),
               Expanded(
-                child: Text(
-                  '${_products.length} menu items',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              ),
-              IconButton(
-                tooltip: 'Refresh menu',
-                onPressed: _loading ? null : _loadMenu,
-                icon: const Icon(Icons.refresh),
-              ),
-              OutlinedButton.icon(
-                onPressed: ref.read(inventoryServiceProvider) == null
-                    ? null
-                    : _editCookieFlavorRecipes,
-                icon: const Icon(Icons.cookie_outlined),
-                label: const Text('Cookie recipes'),
-              ),
-              FilledButton.icon(
-                onPressed: _categories.isEmpty ? null : () => _editProduct(),
-                icon: const Icon(Icons.add),
-                label: const Text('Add item'),
+                child: _loading
+                    ? const Center(child: CircularProgressIndicator())
+                    : _error != null
+                        ? _PanelMessage(message: _error!, onRetry: _loadMenu)
+                        : _products.isEmpty
+                            ? const _PanelMessage(
+                                message: 'Your menu is empty.')
+                            : LayoutBuilder(
+                                builder: (context, constraints) {
+                                  final twoCol = constraints.maxWidth >= 780;
+                                  if (!twoCol) {
+                                    return ListView.separated(
+                                      itemCount: _products.length,
+                                      separatorBuilder: (_, __) =>
+                                          const SizedBox(height: AppSpacing.sm),
+                                      itemBuilder: (context, index) =>
+                                          _MenuProductCard(
+                                        product: _products[index],
+                                        onEdit: () =>
+                                            _editProduct(_products[index]),
+                                        onDelete: () =>
+                                            _confirmDelete(_products[index]),
+                                        onAvailabilityChanged: (available) =>
+                                            _toggleAvailability(
+                                                _products[index], available),
+                                      ),
+                                    );
+                                  }
+                                  return GridView.builder(
+                                    itemCount: _products.length,
+                                    gridDelegate:
+                                        const SliverGridDelegateWithFixedCrossAxisCount(
+                                      crossAxisCount: 2,
+                                      mainAxisExtent: 86,
+                                      crossAxisSpacing: AppSpacing.md,
+                                      mainAxisSpacing: AppSpacing.sm,
+                                    ),
+                                    itemBuilder: (context, index) =>
+                                        _MenuProductCard(
+                                      product: _products[index],
+                                      onEdit: () =>
+                                          _editProduct(_products[index]),
+                                      onDelete: () =>
+                                          _confirmDelete(_products[index]),
+                                      onAvailabilityChanged: (available) =>
+                                          _toggleAvailability(
+                                              _products[index], available),
+                                    ),
+                                  );
+                                },
+                              ),
               ),
             ],
           ),
-          const SizedBox(height: AppSpacing.md),
-          Expanded(
-            child: _loading
-                ? const Center(child: CircularProgressIndicator())
-                : _error != null
-                    ? _PanelMessage(message: _error!, onRetry: _loadMenu)
-                    : _products.isEmpty
-                        ? const _PanelMessage(message: 'Your menu is empty.')
-                        : ListView.separated(
-                            itemCount: _products.length,
-                            separatorBuilder: (_, __) =>
-                                const SizedBox(height: AppSpacing.sm),
-                            itemBuilder: (context, index) => _MenuProductCard(
-                              product: _products[index],
-                              onEdit: () => _editProduct(_products[index]),
-                              onDelete: () => _confirmDelete(_products[index]),
-                              onAvailabilityChanged: (available) =>
-                                  _toggleAvailability(
-                                      _products[index], available),
-                            ),
-                          ),
-          ),
-        ],
+        ),
       ),
     );
   }

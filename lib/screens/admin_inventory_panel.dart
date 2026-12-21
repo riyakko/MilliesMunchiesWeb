@@ -39,60 +39,75 @@ class _AdminInventoryPanelState extends ConsumerState<AdminInventoryPanel> {
   @override
   Widget build(BuildContext context) {
     final service = ref.watch(inventoryServiceProvider);
-    return Padding(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: AppSpacing.md,
-            runSpacing: AppSpacing.md,
+    final isCompact = MediaQuery.sizeOf(context).width < 600;
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1120),
+        child: Padding(
+          padding: EdgeInsets.all(isCompact ? AppSpacing.md : AppSpacing.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SizedBox(
-                width: 300,
-                child: TextField(
-                  controller: _searchController,
-                  onChanged: (_) => setState(() {}),
-                  decoration: const InputDecoration(
-                    labelText: 'Search ingredients',
-                    prefixIcon: Icon(Icons.search),
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: AppSpacing.md,
+                runSpacing: AppSpacing.md,
+                children: [
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: AppSpacing.md,
+                    runSpacing: AppSpacing.md,
+                    children: [
+                      SizedBox(
+                        width: isCompact ? double.infinity : 280,
+                        child: TextField(
+                          controller: _searchController,
+                          onChanged: (_) => setState(() {}),
+                          decoration: const InputDecoration(
+                            labelText: 'Search ingredients',
+                            prefixIcon: Icon(Icons.search),
+                          ),
+                        ),
+                      ),
+                      SizedBox(
+                        width: 200,
+                        child: DropdownButtonFormField<String>(
+                          initialValue: _filter,
+                          decoration:
+                              const InputDecoration(labelText: 'Stock status'),
+                          items: const [
+                            'All ingredients',
+                            'In Stock',
+                            'Low Stock',
+                            'Out of Stock',
+                          ]
+                              .map((value) => DropdownMenuItem(
+                                  value: value, child: Text(value)))
+                              .toList(),
+                          onChanged: (value) => setState(
+                              () => _filter = value ?? 'All ingredients'),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Refresh inventory',
+                        constraints:
+                            const BoxConstraints(minWidth: 44, minHeight: 44),
+                        onPressed: service == null
+                            ? null
+                            : () => setState(_resetStream),
+                        icon: const Icon(Icons.refresh),
+                      ),
+                    ],
                   ),
-                ),
+                  FilledButton.icon(
+                    onPressed:
+                        service == null ? null : () => _editIngredient(service),
+                    icon: const Icon(Icons.add),
+                    label: const Text('Add ingredient'),
+                  ),
+                ],
               ),
-              SizedBox(
-                width: 210,
-                child: DropdownButtonFormField<String>(
-                  initialValue: _filter,
-                  decoration: const InputDecoration(labelText: 'Stock status'),
-                  items: const [
-                    'All ingredients',
-                    'In Stock',
-                    'Low Stock',
-                    'Out of Stock',
-                  ]
-                      .map((value) =>
-                          DropdownMenuItem(value: value, child: Text(value)))
-                      .toList(),
-                  onChanged: (value) =>
-                      setState(() => _filter = value ?? 'All ingredients'),
-                ),
-              ),
-              IconButton(
-                tooltip: 'Refresh inventory',
-                onPressed:
-                    service == null ? null : () => setState(_resetStream),
-                icon: const Icon(Icons.refresh),
-              ),
-              FilledButton.icon(
-                onPressed:
-                    service == null ? null : () => _editIngredient(service),
-                icon: const Icon(Icons.add),
-                label: const Text('Add ingredient'),
-              ),
-            ],
-          ),
           const SizedBox(height: AppSpacing.md),
           Expanded(
             child: service == null
@@ -168,6 +183,8 @@ class _AdminInventoryPanelState extends ConsumerState<AdminInventoryPanel> {
                   ),
           ),
         ],
+      ),
+    ),
       ),
     );
   }
@@ -533,67 +550,96 @@ class _IngredientTable extends StatelessWidget {
   final ValueChanged<Ingredient> onHistory;
 
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: DataTable(
-          columns: const [
-            DataColumn(label: Text('Ingredient')),
-            DataColumn(label: Text('Category')),
-            DataColumn(label: Text('Current stock')),
-            DataColumn(label: Text('Minimum')),
-            DataColumn(label: Text('Status')),
-            DataColumn(label: Text('Last updated')),
-            DataColumn(label: Text('Actions')),
-          ],
-          rows: ingredients.map((ingredient) {
-            return DataRow(
-              cells: [
-                DataCell(Text(ingredient.name)),
-                DataCell(Text(ingredient.category ?? '—')),
-                DataCell(Text(
-                    '${_quantity(ingredient.quantity)} ${ingredient.unit}')),
-                DataCell(Text(
-                    '${_quantity(ingredient.minimumQuantity)} ${ingredient.unit}')),
-                DataCell(_IngredientStatusBadge(ingredient: ingredient)),
-                DataCell(Text(DateFormat('MMM d, yyyy · h:mm a')
-                    .format(ingredient.updatedAt.toLocal()))),
-                DataCell(
-                  Wrap(
-                    spacing: AppSpacing.xs,
-                    children: [
-                      IconButton(
-                        tooltip: 'Decrease stock by 1 ${ingredient.unit}',
-                        onPressed: ingredient.quantity < 1
-                            ? null
-                            : () => onAdjust(ingredient, -1),
-                        icon: const Icon(Icons.remove_circle_outline),
-                      ),
-                      IconButton(
-                        tooltip: 'Increase stock by 1 ${ingredient.unit}',
-                        onPressed: () => onAdjust(ingredient, 1),
-                        icon: const Icon(Icons.add_circle_outline),
-                      ),
-                      IconButton(
-                        tooltip: 'View stock history',
-                        onPressed: () => onHistory(ingredient),
-                        icon: const Icon(Icons.history),
-                      ),
-                      IconButton(
-                        tooltip: 'Edit ingredient',
-                        onPressed: () => onEdit(ingredient),
-                        icon: const Icon(Icons.edit_outlined),
-                      ),
-                      IconButton(
-                        tooltip: 'Delete ingredient',
-                        onPressed: () => onDelete(ingredient),
-                        icon: const Icon(Icons.delete_outline),
+  Widget build(BuildContext context) => Card(
+        clipBehavior: Clip.antiAlias,
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minWidth: constraints.maxWidth),
+              child: DataTable(
+                columnSpacing: 20,
+                columns: const [
+                  DataColumn(label: Text('Ingredient')),
+                  DataColumn(label: Text('Category')),
+                  DataColumn(label: Text('Current stock')),
+                  DataColumn(label: Text('Minimum')),
+                  DataColumn(label: Text('Status')),
+                  DataColumn(label: Text('Last updated')),
+                  DataColumn(label: Text('Actions')),
+                ],
+                rows: ingredients.map((ingredient) {
+                  return DataRow(
+                    cells: [
+                      DataCell(Text(
+                        ingredient.name,
+                        style: const TextStyle(fontWeight: FontWeight.w500),
+                      )),
+                      DataCell(Text(ingredient.category ?? '—')),
+                      DataCell(Text(
+                        '${_quantity(ingredient.quantity)} ${ingredient.unit}',
+                        style: const TextStyle(
+                          fontFeatures: [FontFeature.tabularFigures()],
+                        ),
+                      )),
+                      DataCell(Text(
+                        '${_quantity(ingredient.minimumQuantity)} ${ingredient.unit}',
+                        style: const TextStyle(
+                          fontFeatures: [FontFeature.tabularFigures()],
+                        ),
+                      )),
+                      DataCell(_IngredientStatusBadge(ingredient: ingredient)),
+                      DataCell(Text(DateFormat('MMM d, yyyy · h:mm a')
+                          .format(ingredient.updatedAt.toLocal()))),
+                      DataCell(
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              tooltip:
+                                  'Decrease stock by 1 ${ingredient.unit}',
+                              visualDensity: VisualDensity.compact,
+                              onPressed: ingredient.quantity < 1
+                                  ? null
+                                  : () => onAdjust(ingredient, -1),
+                              icon: const Icon(Icons.remove_circle_outline,
+                                  size: 20),
+                            ),
+                            IconButton(
+                              tooltip:
+                                  'Increase stock by 1 ${ingredient.unit}',
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () => onAdjust(ingredient, 1),
+                              icon: const Icon(Icons.add_circle_outline,
+                                  size: 20),
+                            ),
+                            IconButton(
+                              tooltip: 'View stock history',
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () => onHistory(ingredient),
+                              icon: const Icon(Icons.history, size: 20),
+                            ),
+                            IconButton(
+                              tooltip: 'Edit ingredient',
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () => onEdit(ingredient),
+                              icon: const Icon(Icons.edit_outlined, size: 20),
+                            ),
+                            IconButton(
+                              tooltip: 'Delete ingredient',
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () => onDelete(ingredient),
+                              icon: const Icon(Icons.delete_outline, size: 20),
+                            ),
+                          ],
+                        ),
                       ),
                     ],
-                  ),
-                ),
-              ],
-            );
-          }).toList(),
+                  );
+                }).toList(),
+              ),
+            ),
+          ),
         ),
       );
 }

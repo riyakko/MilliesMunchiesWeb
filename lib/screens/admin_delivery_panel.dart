@@ -65,9 +65,13 @@ class _AdminDeliveryPanelState extends ConsumerState<AdminDeliveryPanel> {
   @override
   Widget build(BuildContext context) {
     final service = ref.watch(bakeryServiceProvider);
-    return Padding(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      child: _loading
+    final isCompact = MediaQuery.sizeOf(context).width < 600;
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1120),
+        child: Padding(
+          padding: EdgeInsets.all(isCompact ? AppSpacing.md : AppSpacing.lg),
+          child: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
               ? _PanelMessage(message: _error!, onRetry: _load)
@@ -183,6 +187,8 @@ class _AdminDeliveryPanelState extends ConsumerState<AdminDeliveryPanel> {
                       ),
                   ],
                 ),
+    ),
+      ),
     );
   }
 

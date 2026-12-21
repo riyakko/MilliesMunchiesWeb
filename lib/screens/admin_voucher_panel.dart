@@ -58,11 +58,15 @@ class _AdminVoucherPanelState extends ConsumerState<AdminVoucherPanel> {
   @override
   Widget build(BuildContext context) {
     final service = ref.watch(bakeryServiceProvider);
-    return Padding(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+    final isCompact = MediaQuery.sizeOf(context).width < 600;
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1120),
+        child: Padding(
+          padding: EdgeInsets.all(isCompact ? AppSpacing.md : AppSpacing.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
           Wrap(
             alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center,
@@ -182,6 +186,8 @@ class _AdminVoucherPanelState extends ConsumerState<AdminVoucherPanel> {
                           ),
           ),
         ],
+      ),
+    ),
       ),
     );
   }
