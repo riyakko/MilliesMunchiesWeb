@@ -606,26 +606,16 @@ class BakeryService {
       await _client.from('orders').update(payload).eq('id', id);
     } on PostgrestException catch (error) {
       // Fallback when the cancellation_reason migration hasn't been applied yet:
-      // persist the reason inside the existing delivery_notes column so both
-      // Admin and Customer immediately see it!
+      // update only `status` (which existing RLS/column grants allow).
+      final msg = error.message.toLowerCase();
       if (payload.length > 1 &&
-          error.message.toLowerCase().contains('cancellation_reason')) {
-        final existing = await _client
-            .from('orders')
-            .select('delivery_notes')
-            .eq('id', id)
-            .maybeSingle();
-        final currentNotes = (existing?['delivery_notes'] as String? ?? '')
-            .replaceAll(BakeryOrder._cancelNotePattern, '')
-            .trim();
-        final actor = cancelledBy == 'customer' ? 'customer' : 'bakery';
-        final tag = '[Cancelled by $actor: $trimmedReason]';
-        final mergedNotes =
-            currentNotes.isEmpty ? tag : '$currentNotes\n$tag';
-        await _client.from('orders').update({
-          'status': status,
-          'delivery_notes': mergedNotes,
-        }).eq('id', id);
+          (msg.contains('cancellation_reason') ||
+              msg.contains('cancelled_by') ||
+              msg.contains('permission') ||
+              error.code == '42703' ||
+              error.code == '42501' ||
+              error.code == 'PGRST204')) {
+        await _client.from('orders').update({'status': status}).eq('id', id);
         return;
       }
       rethrow;

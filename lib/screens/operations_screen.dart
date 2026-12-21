@@ -1199,6 +1199,7 @@ class _OrderAdminCard extends StatelessWidget {
                 SizedBox(
                   width: 190,
                   child: DropdownButtonFormField<String>(
+                    key: ValueKey('order-status-${order.id}-${order.status}'),
                     initialValue: order.status,
                     decoration: const InputDecoration(
                       labelText: 'Change status',

@@ -14,6 +14,9 @@ alter table public.orders
 comment on column public.orders.cancellation_reason is
   'Reason provided when an order is cancelled by the bakery or customer.';
 
+grant update (cancellation_reason, cancelled_by, cancelled_at)
+  on public.orders to authenticated;
+
 create or replace function public.cancel_customer_order(
   p_order_id bigint,
   p_reason text
