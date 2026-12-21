@@ -1522,7 +1522,43 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
               Expanded(
                 child: ClipRect(
                   child: _loading
-                    ? const Center(child: CircularProgressIndicator())
+                    ? ListView.separated(
+                        itemCount: 6,
+                        separatorBuilder: (_, __) =>
+                            const SizedBox(height: AppSpacing.sm),
+                        itemBuilder: (_, __) => Container(
+                          height: 82,
+                          decoration: BoxDecoration(
+                            color: AppColors.card,
+                            borderRadius: BorderRadius.circular(AppRadius.card),
+                            border: Border.all(color: AppColors.line),
+                          ),
+                          padding: const EdgeInsets.all(AppSpacing.md),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Container(
+                                width: 180,
+                                height: 14,
+                                decoration: BoxDecoration(
+                                  color: AppColors.line.withValues(alpha: 0.45),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              Container(
+                                width: 120,
+                                height: 12,
+                                decoration: BoxDecoration(
+                                  color: AppColors.line.withValues(alpha: 0.3),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
                     : _error != null
                         ? _PanelMessage(message: _error!, onRetry: _loadMenu)
                         : _products.isEmpty

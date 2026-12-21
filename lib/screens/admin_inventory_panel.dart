@@ -125,7 +125,46 @@ class _AdminInventoryPanelState extends ConsumerState<AdminInventoryPanel> {
                       }
                       if (snapshot.connectionState == ConnectionState.waiting &&
                           !snapshot.hasData) {
-                        return const Center(child: CircularProgressIndicator());
+                        return ListView.separated(
+                          itemCount: 4,
+                          separatorBuilder: (_, __) =>
+                              const SizedBox(height: AppSpacing.sm),
+                          itemBuilder: (_, __) => Container(
+                            height: 76,
+                            decoration: BoxDecoration(
+                              color: AppColors.card,
+                              borderRadius:
+                                  BorderRadius.circular(AppRadius.card),
+                              border: Border.all(color: AppColors.line),
+                            ),
+                            padding: const EdgeInsets.all(AppSpacing.md),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Container(
+                                  width: 160,
+                                  height: 14,
+                                  decoration: BoxDecoration(
+                                    color:
+                                        AppColors.line.withValues(alpha: 0.45),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                                Container(
+                                  width: 240,
+                                  height: 12,
+                                  decoration: BoxDecoration(
+                                    color:
+                                        AppColors.line.withValues(alpha: 0.3),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
                       }
                       final ingredients = snapshot.data ?? const <Ingredient>[];
                       final visible = _filterIngredients(ingredients);

@@ -434,11 +434,27 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                         key: ValueKey('auth-header-$_isSignUp'),
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Text(
-                            _isSignUp
-                                ? 'Create Your Account'
-                                : 'Welcome Back',
-                            style: textTheme.headlineMedium,
+                          Row(
+                            children: [
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(10),
+                                child: Image.asset(
+                                  'assets/images/favicon.png',
+                                  width: 36,
+                                  height: 36,
+                                  fit: BoxFit.cover,
+                                ),
+                              ),
+                              const SizedBox(width: AppSpacing.sm),
+                              Expanded(
+                                child: Text(
+                                  _isSignUp
+                                      ? 'Create Your Account'
+                                      : 'Welcome Back',
+                                  style: textTheme.headlineMedium,
+                                ),
+                              ),
+                            ],
                           ),
                           const SizedBox(height: AppSpacing.xs),
                           Text(

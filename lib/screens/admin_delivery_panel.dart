@@ -72,7 +72,51 @@ class _AdminDeliveryPanelState extends ConsumerState<AdminDeliveryPanel> {
         child: Padding(
           padding: EdgeInsets.all(isCompact ? AppSpacing.md : AppSpacing.lg),
           child: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? ListView(
+              children: [
+                Container(
+                  height: 196,
+                  decoration: BoxDecoration(
+                    color: AppColors.card,
+                    borderRadius: BorderRadius.circular(AppRadius.card),
+                    border: Border.all(color: AppColors.line),
+                  ),
+                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 140,
+                        height: 18,
+                        decoration: BoxDecoration(
+                          color: AppColors.line.withValues(alpha: 0.45),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      Expanded(
+                        child: Container(
+                          width: double.infinity,
+                          decoration: BoxDecoration(
+                            color: AppColors.line.withValues(alpha: 0.25),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                Container(
+                  height: 88,
+                  decoration: BoxDecoration(
+                    color: AppColors.card,
+                    borderRadius: BorderRadius.circular(AppRadius.card),
+                    border: Border.all(color: AppColors.line),
+                  ),
+                ),
+              ],
+            )
           : _error != null
               ? _PanelMessage(message: _error!, onRetry: _load)
               : ListView(

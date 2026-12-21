@@ -98,7 +98,43 @@ class _AdminVoucherPanelState extends ConsumerState<AdminVoucherPanel> {
           const SizedBox(height: AppSpacing.md),
           Expanded(
             child: _loading
-                ? const Center(child: CircularProgressIndicator())
+                ? ListView.separated(
+                    itemCount: 3,
+                    separatorBuilder: (_, __) =>
+                        const SizedBox(height: AppSpacing.sm),
+                    itemBuilder: (_, __) => Container(
+                      height: 76,
+                      decoration: BoxDecoration(
+                        color: AppColors.card,
+                        borderRadius: BorderRadius.circular(AppRadius.card),
+                        border: Border.all(color: AppColors.line),
+                      ),
+                      padding: const EdgeInsets.all(AppSpacing.md),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            width: 170,
+                            height: 14,
+                            decoration: BoxDecoration(
+                              color: AppColors.line.withValues(alpha: 0.45),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          Container(
+                            width: 210,
+                            height: 12,
+                            decoration: BoxDecoration(
+                              color: AppColors.line.withValues(alpha: 0.3),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
                 : _error != null
                     ? _VoucherMessage(message: _error!, onRetry: _load)
                     : _vouchers.isEmpty
