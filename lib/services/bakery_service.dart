@@ -116,33 +116,53 @@ class BakeryOrder {
 
   bool get isGuest => userId == null;
 
-  factory BakeryOrder.fromMap(Map<String, dynamic> map) => BakeryOrder(
-        id: (map['id'] as num).toInt(),
-        status: map['status'] as String,
-        total: (map['total'] as num).toDouble(),
-        subtotal:
-            ((map['subtotal'] as num?) ?? (map['total'] as num)).toDouble(),
-        discountAmount: ((map['discount_amount'] as num?) ?? 0).toDouble(),
-        deliveryFee: ((map['delivery_fee'] as num?) ?? 0).toDouble(),
-        fulfillmentMethod: map['fulfillment_method'] as String? ?? 'delivery',
-        deliveryZoneName: map['delivery_zone_name'] as String?,
-        customerName: map['customer_name'] as String,
-        createdAt: DateTime.parse(map['created_at'] as String),
-        paymentMethod: map['payment_method'] as String? ?? 'cash',
-        customerPhone: map['customer_phone'] as String?,
-        customerEmail: map['customer_email'] as String?,
-        customerAddress: map['customer_address'] as String?,
-        deliveryDate: map['delivery_date'] as String?,
-        deliveryTime: map['delivery_time'] as String?,
-        deliveryNotes: map['delivery_notes'] as String?,
-        userId: map['user_id'] as String?,
-        voucherCode: map['voucher_code'] as String?,
-        cancellationReason: map['cancellation_reason'] as String?,
-        cancelledBy: map['cancelled_by'] as String?,
-        items: ((map['order_items'] as List<dynamic>?) ?? const [])
-            .map((item) => OrderLine.fromMap(item as Map<String, dynamic>))
-            .toList(),
-      );
+  static final _cancelNotePattern = RegExp(
+    r'\n?\[Cancelled by (bakery|customer): (.+?)\]\s*$',
+    dotAll: true,
+  );
+
+  factory BakeryOrder.fromMap(Map<String, dynamic> map) {
+    final rawNotes = map['delivery_notes'] as String?;
+    var cleanNotes = rawNotes;
+    var reason = map['cancellation_reason'] as String?;
+    var by = map['cancelled_by'] as String?;
+    if ((reason == null || reason.trim().isEmpty) && rawNotes != null) {
+      final match = _cancelNotePattern.firstMatch(rawNotes);
+      if (match != null) {
+        by = match.group(1) == 'customer' ? 'customer' : 'admin';
+        reason = match.group(2)?.trim();
+        final stripped = rawNotes.substring(0, match.start).trim();
+        cleanNotes = stripped.isEmpty ? null : stripped;
+      }
+    }
+    return BakeryOrder(
+      id: (map['id'] as num).toInt(),
+      status: map['status'] as String,
+      total: (map['total'] as num).toDouble(),
+      subtotal:
+          ((map['subtotal'] as num?) ?? (map['total'] as num)).toDouble(),
+      discountAmount: ((map['discount_amount'] as num?) ?? 0).toDouble(),
+      deliveryFee: ((map['delivery_fee'] as num?) ?? 0).toDouble(),
+      fulfillmentMethod: map['fulfillment_method'] as String? ?? 'delivery',
+      deliveryZoneName: map['delivery_zone_name'] as String?,
+      customerName: map['customer_name'] as String,
+      createdAt: DateTime.parse(map['created_at'] as String),
+      paymentMethod: map['payment_method'] as String? ?? 'cash',
+      customerPhone: map['customer_phone'] as String?,
+      customerEmail: map['customer_email'] as String?,
+      customerAddress: map['customer_address'] as String?,
+      deliveryDate: map['delivery_date'] as String?,
+      deliveryTime: map['delivery_time'] as String?,
+      deliveryNotes: cleanNotes,
+      userId: map['user_id'] as String?,
+      voucherCode: map['voucher_code'] as String?,
+      cancellationReason: reason,
+      cancelledBy: by,
+      items: ((map['order_items'] as List<dynamic>?) ?? const [])
+          .map((item) => OrderLine.fromMap(item as Map<String, dynamic>))
+          .toList(),
+    );
+  }
 }
 
 class OrderLine {
@@ -585,10 +605,27 @@ class BakeryService {
     try {
       await _client.from('orders').update(payload).eq('id', id);
     } on PostgrestException catch (error) {
-      // Graceful fallback if the cancellation_reason migration hasn't been applied yet.
+      // Fallback when the cancellation_reason migration hasn't been applied yet:
+      // persist the reason inside the existing delivery_notes column so both
+      // Admin and Customer immediately see it!
       if (payload.length > 1 &&
           error.message.toLowerCase().contains('cancellation_reason')) {
-        await _client.from('orders').update({'status': status}).eq('id', id);
+        final existing = await _client
+            .from('orders')
+            .select('delivery_notes')
+            .eq('id', id)
+            .maybeSingle();
+        final currentNotes = (existing?['delivery_notes'] as String? ?? '')
+            .replaceAll(BakeryOrder._cancelNotePattern, '')
+            .trim();
+        final actor = cancelledBy == 'customer' ? 'customer' : 'bakery';
+        final tag = '[Cancelled by $actor: $trimmedReason]';
+        final mergedNotes =
+            currentNotes.isEmpty ? tag : '$currentNotes\n$tag';
+        await _client.from('orders').update({
+          'status': status,
+          'delivery_notes': mergedNotes,
+        }).eq('id', id);
         return;
       }
       rethrow;
@@ -596,13 +633,23 @@ class BakeryService {
   }
 
   Future<void> cancelOrderByCustomer(int id, {required String reason}) async {
-    await _client.rpc<void>(
-      'cancel_customer_order',
-      params: {
-        'p_order_id': id,
-        'p_reason': reason.trim(),
-      },
-    );
+    try {
+      await _client.rpc<void>(
+        'cancel_customer_order',
+        params: {
+          'p_order_id': id,
+          'p_reason': reason.trim(),
+        },
+      );
+    } on PostgrestException catch (error) {
+      if (error.code == 'PGRST202' ||
+          error.message.toLowerCase().contains('cancel_customer_order')) {
+        throw Exception(
+          'Self-cancel needs the latest database migration. Please message the bakery to cancel Order #$id.',
+        );
+      }
+      rethrow;
+    }
   }
 
   Future<int> placeOrder({
