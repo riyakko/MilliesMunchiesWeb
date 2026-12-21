@@ -72,42 +72,164 @@ class _OperationsScreenState extends ConsumerState<OperationsScreen>
 
   @override
   Widget build(BuildContext context) {
+    final auth = ref.watch(authControllerProvider);
+    final isCompact = MediaQuery.sizeOf(context).width < 600;
+    final roleLabel = _isAdmin ? 'Admin' : 'Staff';
+    final userName = auth.profile?.username.trim();
     final tabNames = _availableTabs.map((tab) {
       switch (tab) {
         case OperationsTab.dashboard:
           return const Tab(
-              icon: Icon(Icons.insights_outlined), text: 'Overview');
+              icon: Icon(Icons.insights_outlined, size: 20), text: 'Overview');
         case OperationsTab.orders:
           return const Tab(
-              icon: Icon(Icons.receipt_long_outlined), text: 'Orders');
+              icon: Icon(Icons.receipt_long_outlined, size: 20),
+              text: 'Orders');
         case OperationsTab.menu:
-          return const Tab(icon: Icon(Icons.cake_outlined), text: 'Catalog');
+          return const Tab(
+              icon: Icon(Icons.cake_outlined, size: 20), text: 'Catalog');
         case OperationsTab.inventory:
           return const Tab(
-              icon: Icon(Icons.inventory_2_outlined), text: 'Inventory');
+              icon: Icon(Icons.inventory_2_outlined, size: 20),
+              text: 'Inventory');
         case OperationsTab.vouchers:
           return const Tab(
-              icon: Icon(Icons.local_offer_outlined), text: 'Vouchers');
+              icon: Icon(Icons.local_offer_outlined, size: 20),
+              text: 'Vouchers');
         case OperationsTab.delivery:
           return const Tab(
-              icon: Icon(Icons.delivery_dining_outlined), text: 'Delivery');
+              icon: Icon(Icons.delivery_dining_outlined, size: 20),
+              text: 'Delivery');
         case OperationsTab.stock:
           return const Tab(
-              icon: Icon(Icons.inventory_2_outlined), text: 'Stock');
+              icon: Icon(Icons.inventory_2_outlined, size: 20), text: 'Stock');
       }
     }).toList();
     return Scaffold(
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        leading: IconButton(
-          tooltip: 'Back to storefront',
-          onPressed: () => context.go('/'),
-          icon: const Icon(Icons.storefront_outlined),
+        automaticallyImplyLeading: false,
+        backgroundColor: AppColors.card,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        titleSpacing: isCompact ? AppSpacing.md : AppSpacing.lg,
+        title: Row(
+          children: [
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: AppColors.accent.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Icon(
+                Icons.bakery_dining_outlined,
+                color: AppColors.accent,
+                size: 20,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Flexible(
+              child: Text(
+                'Bakery Operations',
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontSize: isCompact ? 18 : 22,
+                    ),
+              ),
+            ),
+            if (!isCompact) ...[
+              const SizedBox(width: AppSpacing.sm),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.accent.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: AppColors.accent.withValues(alpha: 0.25),
+                  ),
+                ),
+                child: Text(
+                  userName != null && userName.isNotEmpty
+                      ? '$roleLabel · $userName'
+                      : roleLabel,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.accent,
+                  ),
+                ),
+              ),
+            ],
+          ],
         ),
-        title: const Text('Bakery Operations'),
-        bottom: TabBar(
-          controller: _tabs,
-          isScrollable: true,
-          tabs: tabNames,
+        actions: [
+          if (isCompact)
+            IconButton(
+              tooltip: 'View storefront',
+              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+              onPressed: () => context.go('/'),
+              icon: const Icon(Icons.storefront_outlined),
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: OutlinedButton.icon(
+                onPressed: () => context.go('/'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.text,
+                  side: const BorderSide(color: AppColors.line),
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  shape: const StadiumBorder(),
+                ),
+                icon: const Icon(Icons.storefront_outlined, size: 18),
+                label: const Text('Storefront'),
+              ),
+            ),
+          const SizedBox(width: AppSpacing.xs),
+          IconButton(
+            tooltip: 'Sign out',
+            constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+            onPressed: () async {
+              await ref.read(authControllerProvider.notifier).signOut();
+              if (context.mounted) context.go('/');
+            },
+            icon: const Icon(Icons.logout_rounded, size: 20),
+          ),
+          SizedBox(width: isCompact ? AppSpacing.xs : AppSpacing.md),
+        ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(64),
+          child: Container(
+            decoration: const BoxDecoration(
+              border: Border(
+                top: BorderSide(color: AppColors.line),
+                bottom: BorderSide(color: AppColors.line),
+              ),
+            ),
+            child: TabBar(
+              controller: _tabs,
+              isScrollable: true,
+              tabAlignment: TabAlignment.start,
+              indicatorColor: AppColors.accent,
+              indicatorWeight: 2.5,
+              labelColor: AppColors.text,
+              unselectedLabelColor: AppColors.muted,
+              dividerColor: Colors.transparent,
+              labelStyle: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
+              unselectedLabelStyle: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+              ),
+              tabs: tabNames,
+            ),
+          ),
         ),
       ),
       body: TabBarView(
@@ -250,16 +372,19 @@ class _OrdersPanelState extends ConsumerState<_OrdersPanel> {
       return matchesStatus && matchesCustomer;
     }).toList();
 
+    final isCompact = MediaQuery.sizeOf(context).width < 600;
     return Padding(
-      padding: const EdgeInsets.all(AppSpacing.lg),
+      padding: EdgeInsets.all(isCompact ? AppSpacing.md : AppSpacing.lg),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Wrap(
             spacing: AppSpacing.md,
             runSpacing: AppSpacing.md,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               SizedBox(
-                width: 300,
+                width: isCompact ? double.infinity : 300,
                 child: TextField(
                   controller: _searchController,
                   onChanged: (_) => setState(() {}),
@@ -270,7 +395,7 @@ class _OrdersPanelState extends ConsumerState<_OrdersPanel> {
                 ),
               ),
               SizedBox(
-                width: 210,
+                width: isCompact ? 200 : 210,
                 child: DropdownButtonFormField<String>(
                   initialValue: _statusFilter,
                   decoration: const InputDecoration(labelText: 'Status'),
@@ -291,6 +416,7 @@ class _OrdersPanelState extends ConsumerState<_OrdersPanel> {
               ),
               IconButton(
                 tooltip: 'Refresh orders',
+                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
                 onPressed: _loading ? null : _loadOrders,
                 icon: const Icon(Icons.refresh),
               ),
@@ -299,7 +425,50 @@ class _OrdersPanelState extends ConsumerState<_OrdersPanel> {
           const SizedBox(height: AppSpacing.lg),
           Expanded(
             child: _loading
-                ? const Center(child: CircularProgressIndicator())
+                ? ListView.separated(
+                    itemCount: 4,
+                    separatorBuilder: (_, __) =>
+                        const SizedBox(height: AppSpacing.md),
+                    itemBuilder: (_, __) => Container(
+                      height: 112,
+                      decoration: BoxDecoration(
+                        color: AppColors.card,
+                        borderRadius: BorderRadius.circular(AppRadius.card),
+                        border: Border.all(color: AppColors.line),
+                      ),
+                      padding: const EdgeInsets.all(AppSpacing.md),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Container(
+                            width: 140,
+                            height: 16,
+                            decoration: BoxDecoration(
+                              color: AppColors.line.withValues(alpha: 0.45),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                          ),
+                          Container(
+                            width: 220,
+                            height: 12,
+                            decoration: BoxDecoration(
+                              color: AppColors.line.withValues(alpha: 0.35),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                          ),
+                          Container(
+                            width: 100,
+                            height: 12,
+                            decoration: BoxDecoration(
+                              color: AppColors.line.withValues(alpha: 0.35),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
                 : _error != null
                     ? _PanelMessage(message: _error!, onRetry: _loadOrders)
                     : filtered.isEmpty
