@@ -148,17 +148,13 @@ class _OperationsScreenState extends ConsumerState<OperationsScreen>
                       padding: const EdgeInsets.fromLTRB(20, 20, 16, 16),
                       child: Row(
                         children: [
-                          Container(
-                            width: 38,
-                            height: 38,
-                            decoration: BoxDecoration(
-                              color: AppColors.accent.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: const Icon(
-                              Icons.bakery_dining_outlined,
-                              color: AppColors.accent,
-                              size: 22,
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(10),
+                            child: Image.asset(
+                              'assets/images/favicon.png',
+                              width: 38,
+                              height: 38,
+                              fit: BoxFit.cover,
                             ),
                           ),
                           const SizedBox(width: AppSpacing.sm),
@@ -362,18 +358,13 @@ class _OperationsScreenState extends ConsumerState<OperationsScreen>
                                 ),
                               ),
                             ] else ...[
-                              Container(
-                                width: 34,
-                                height: 34,
-                                decoration: BoxDecoration(
-                                  color:
-                                      AppColors.accent.withValues(alpha: 0.12),
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: const Icon(
-                                  Icons.bakery_dining_outlined,
-                                  color: AppColors.accent,
-                                  size: 20,
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(10),
+                                child: Image.asset(
+                                  'assets/images/favicon.png',
+                                  width: 36,
+                                  height: 36,
+                                  fit: BoxFit.cover,
                                 ),
                               ),
                               const SizedBox(width: AppSpacing.sm),
