@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../services/bakery_service.dart';
 import '../theme/theme.dart';
 import '../utils/sales_summary.dart';
+import '../widgets/animated_bar_chart.dart';
 import '../widgets/budget_donut.dart';
 
 class AdminDashboardPanel extends ConsumerStatefulWidget {
@@ -646,123 +647,30 @@ class _OrderVolumeChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final maxOrders = rows.fold<int>(
-      0,
-      (best, row) => _int(row['orders']) > best ? _int(row['orders']) : best,
-    );
-    final interval = _intAxisInterval(maxOrders);
-    final ceiling = maxOrders <= 0
-        ? 4.0
-        : (((maxOrders / interval).ceil() * interval) + interval).toDouble();
-    return BarChart(
-      BarChartData(
-        minY: 0,
-        maxY: ceiling,
-        gridData: FlGridData(
-          show: true,
-          horizontalInterval: interval.toDouble(),
-          verticalInterval: 1,
-          getDrawingHorizontalLine: (_) => FlLine(
-            color: AppColors.line.withValues(alpha: 0.7),
-            strokeWidth: 1,
-            dashArray: const [4, 4],
-          ),
-          getDrawingVerticalLine: (_) => const FlLine(
-            color: Colors.transparent,
-            strokeWidth: 0,
-          ),
-        ),
-        borderData: FlBorderData(show: false),
-        barTouchData: BarTouchData(
-          touchTooltipData: BarTouchTooltipData(
-            getTooltipColor: (_) => AppColors.text,
-            getTooltipItem: (group, groupIndex, rod, rodIndex) {
-              final count = rod.toY.round();
-              return BarTooltipItem(
-                '$count ${count == 1 ? 'order' : 'orders'}',
-                const TextStyle(
-                  color: AppColors.surface,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 12,
-                ),
-              );
-            },
-          ),
-        ),
-        titlesData: FlTitlesData(
-          topTitles: const AxisTitles(
-            sideTitles: SideTitles(showTitles: false),
-          ),
-          rightTitles: const AxisTitles(
-            sideTitles: SideTitles(showTitles: false),
-          ),
-          leftTitles: AxisTitles(
-            sideTitles: SideTitles(
-              showTitles: true,
-              interval: interval.toDouble(),
-              reservedSize: 32,
-              getTitlesWidget: (value, meta) {
-                if (value != value.roundToDouble()) {
-                  return const SizedBox.shrink();
-                }
-                return Text(
-                  '${value.round()}',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                );
-              },
-            ),
-          ),
-          bottomTitles: AxisTitles(
-            sideTitles: SideTitles(
-              showTitles: true,
-              interval: 1,
-              reservedSize: 34,
-              getTitlesWidget: (value, meta) {
-                if (value != value.roundToDouble()) {
-                  return const SizedBox.shrink();
-                }
-                final index = value.round();
-                if (index < 0 || index >= rows.length) {
-                  return const SizedBox.shrink();
-                }
-                final month = DateTime.tryParse(
-                  '${rows[index]['month'] as String? ?? ''}-01',
-                );
-                return Padding(
-                  padding: const EdgeInsets.only(
-                    left: AppSpacing.xs,
-                    top: AppSpacing.xs,
-                    right: AppSpacing.xs,
-                  ),
-                  child: Text(
-                    month == null ? '' : DateFormat('MMM').format(month),
-                    maxLines: 1,
-                    softWrap: false,
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                );
-              },
-            ),
-          ),
-        ),
-        barGroups: [
-          for (var index = 0; index < rows.length; index++)
-            BarChartGroupData(
-              x: index,
-              barRods: [
-                BarChartRodData(
-                  toY: _int(rows[index]['orders']).toDouble(),
-                  color: AppColors.gold,
-                  width: 20,
-                  borderRadius:
-                      const BorderRadius.vertical(top: Radius.circular(6)),
-                ),
-              ],
-            ),
-        ],
-      ),
+    final items = [
+      for (var index = 0; index < rows.length; index++)
+        () {
+          final rawMonth = rows[index]['month'] as String? ?? '';
+          final month = DateTime.tryParse('$rawMonth-01');
+          final shortLabel = month == null ? '' : DateFormat('MMM').format(month);
+          final fullLabel =
+              month == null ? shortLabel : DateFormat('MMM yyyy').format(month);
+          return AnimatedBarItem(
+            id: rawMonth.isEmpty ? 'm-$index' : rawMonth,
+            label: shortLabel,
+            tooltipLabel: fullLabel,
+            value: _int(rows[index]['orders']).toDouble(),
+            color: AppColors.gold,
+          );
+        }(),
+    ];
+    return AnimatedBarChart(
+      items: items,
+      barWidth: 22,
+      formatValue: (v) {
+        final count = v.round();
+        return '$count ${count == 1 ? 'order' : 'orders'}';
+      },
     );
   }
 }
@@ -784,108 +692,33 @@ class _StockChart extends StatelessWidget {
     final low = tracked.where((row) => _int(row['quantity']) < 5).length;
     final available = rows.where((row) => row['available'] == true).length;
     final unavailable = rows.length - available;
-    final maxVal = [available, unavailable, low].reduce((a, b) => a > b ? a : b);
-    final interval = _intAxisInterval(maxVal);
-    return Column(
-      children: [
-        Expanded(
-          child: BarChart(
-            BarChartData(
-              minY: 0,
-              gridData: FlGridData(
-                show: true,
-                horizontalInterval: interval.toDouble(),
-                getDrawingHorizontalLine: (_) => FlLine(
-                  color: AppColors.line.withValues(alpha: 0.7),
-                  strokeWidth: 1,
-                  dashArray: const [4, 4],
-                ),
-                getDrawingVerticalLine: (_) => const FlLine(
-                  color: Colors.transparent,
-                  strokeWidth: 0,
-                ),
-              ),
-              borderData: FlBorderData(show: false),
-              titlesData: FlTitlesData(
-                topTitles: const AxisTitles(
-                  sideTitles: SideTitles(showTitles: false),
-                ),
-                rightTitles: const AxisTitles(
-                  sideTitles: SideTitles(showTitles: false),
-                ),
-                bottomTitles: const AxisTitles(
-                  sideTitles: SideTitles(showTitles: false),
-                ),
-                leftTitles: AxisTitles(
-                  sideTitles: SideTitles(
-                    showTitles: true,
-                    interval: interval.toDouble(),
-                    reservedSize: 32,
-                    getTitlesWidget: (value, meta) {
-                      if (value != value.roundToDouble()) {
-                        return const SizedBox.shrink();
-                      }
-                      return Text(
-                        '${value.round()}',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              fontFeatures: const [FontFeature.tabularFigures()],
-                            ),
-                      );
-                    },
-                  ),
-                ),
-              ),
-              barGroups: [
-                BarChartGroupData(
-                  x: 0,
-                  barRods: [
-                    BarChartRodData(
-                      toY: available.toDouble(),
-                      color: AppColors.accent,
-                      width: 28,
-                      borderRadius:
-                          const BorderRadius.vertical(top: Radius.circular(6)),
-                    ),
-                  ],
-                ),
-                BarChartGroupData(
-                  x: 1,
-                  barRods: [
-                    BarChartRodData(
-                      toY: unavailable.toDouble(),
-                      color: AppColors.danger,
-                      width: 28,
-                      borderRadius:
-                          const BorderRadius.vertical(top: Radius.circular(6)),
-                    ),
-                  ],
-                ),
-                BarChartGroupData(
-                  x: 2,
-                  barRods: [
-                    BarChartRodData(
-                      toY: low.toDouble(),
-                      color: AppColors.gold,
-                      width: 28,
-                      borderRadius:
-                          const BorderRadius.vertical(top: Radius.circular(6)),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
+    return AnimatedBarChart(
+      showLegend: true,
+      barWidth: 34,
+      items: [
+        AnimatedBarItem(
+          id: 'available',
+          label: 'Available',
+          value: available.toDouble(),
+          color: AppColors.accent,
         ),
-        const SizedBox(height: AppSpacing.xs),
-        const Row(
-          mainAxisAlignment: MainAxisAlignment.spaceAround,
-          children: [
-            Text('Available', style: TextStyle(fontSize: 12)),
-            Text('Unavailable', style: TextStyle(fontSize: 12)),
-            Text('Low stock', style: TextStyle(fontSize: 12)),
-          ],
+        AnimatedBarItem(
+          id: 'unavailable',
+          label: 'Unavailable',
+          value: unavailable.toDouble(),
+          color: AppColors.danger,
+        ),
+        AnimatedBarItem(
+          id: 'low',
+          label: 'Low stock',
+          value: low.toDouble(),
+          color: AppColors.gold,
         ),
       ],
+      formatValue: (v) {
+        final count = v.round();
+        return '$count ${count == 1 ? 'item' : 'items'}';
+      },
     );
   }
 }
@@ -1053,13 +886,6 @@ String _compactPeso(double value) {
     return '₱${k == k.roundToDouble() ? k.toStringAsFixed(0) : k.toStringAsFixed(1)}k';
   }
   return '₱${value.round()}';
-}
-
-int _intAxisInterval(int maxVal) {
-  if (maxVal <= 5) return 1;
-  if (maxVal <= 12) return 2;
-  if (maxVal <= 30) return 5;
-  return (maxVal / 5).ceil();
 }
 
 class _AdminKpiSkeleton extends StatelessWidget {
