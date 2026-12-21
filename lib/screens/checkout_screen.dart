@@ -9,6 +9,7 @@ import '../models/checkout_voucher.dart';
 import '../models/delivery_zone.dart';
 import '../services/bakery_service.dart';
 import '../theme/theme.dart';
+import '../widgets/artisan_backdrop.dart';
 import '../widgets/checkout_voucher_selector.dart';
 import '../widgets/success_check_dialog.dart';
 import 'guest_order_tracker_screen.dart';
@@ -360,9 +361,10 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         ),
         title: const Text('Payment & Delivery'),
       ),
-      body: cart.isEmpty
-          ? Center(child: _emptyCart())
-          : Form(
+      body: ArtisanBackdrop(
+        child: cart.isEmpty
+            ? Center(child: _emptyCart())
+            : Form(
               key: _formKey,
               child: LayoutBuilder(
                 builder: (context, constraints) {
@@ -442,6 +444,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 },
               ),
             ),
+      ),
     );
   }
 

@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../theme/theme.dart';
+import '../../widgets/artisan_backdrop.dart';
 import '../../widgets/content_container.dart';
 import '../../widgets/gradient_button.dart';
 import 'auth_controller.dart';
@@ -85,8 +86,9 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
           ),
         ),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxl),
+      body: ArtisanBackdrop(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxl),
         child: ContentContainer(
           maxWidth: 480,
           child: Card(
@@ -216,6 +218,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
             ),
           ),
         ),
+      ),
       ),
     );
   }

@@ -7,6 +7,7 @@ import '../features/auth/auth_controller.dart';
 import '../services/bakery_service.dart';
 import '../theme/theme.dart';
 import '../utils/order_ticket.dart';
+import '../widgets/artisan_backdrop.dart';
 import '../widgets/cancel_order_dialog.dart';
 import '../widgets/content_container.dart';
 import '../widgets/delivery_map_tracker.dart';
@@ -60,8 +61,9 @@ class _CustomerOrdersScreenState extends ConsumerState<CustomerOrdersScreen> {
           ),
         ],
       ),
-      body: ContentContainer(
-        maxWidth: 900,
+      body: ArtisanBackdrop(
+        child: ContentContainer(
+          maxWidth: 900,
         child: ordersAsync.when(
           loading: () => const _OrdersSkeletonList(),
           error: (error, _) => _MessageState(
@@ -142,11 +144,12 @@ class _CustomerOrdersScreenState extends ConsumerState<CustomerOrdersScreen> {
                         accent: true,
                       ),
                       const SizedBox(height: AppSpacing.sm),
-                      for (final order in activeOrders) ...[
+                      for (var i = 0; i < activeOrders.length; i++) ...[
                         _OrderCard(
-                          order: order,
-                          onCancel: order.status == 'Pending'
-                              ? () => _cancelOrder(order, userId)
+                          order: activeOrders[i],
+                          defaultShowMap: i == 0,
+                          onCancel: activeOrders[i].status == 'Pending'
+                              ? () => _cancelOrder(activeOrders[i], userId)
                               : null,
                         ),
                         const SizedBox(height: AppSpacing.md),
@@ -166,11 +169,12 @@ class _CustomerOrdersScreenState extends ConsumerState<CustomerOrdersScreen> {
                       ],
                     ],
                   ] else ...[
-                    for (final order in visible) ...[
+                    for (var i = 0; i < visible.length; i++) ...[
                       _OrderCard(
-                        order: order,
-                        onCancel: order.status == 'Pending'
-                            ? () => _cancelOrder(order, userId)
+                        order: visible[i],
+                        defaultShowMap: i == 0,
+                        onCancel: visible[i].status == 'Pending'
+                            ? () => _cancelOrder(visible[i], userId)
                             : null,
                       ),
                       const SizedBox(height: AppSpacing.md),
@@ -181,6 +185,7 @@ class _CustomerOrdersScreenState extends ConsumerState<CustomerOrdersScreen> {
             );
           },
         ),
+      ),
       ),
     );
   }
@@ -354,19 +359,37 @@ class _OrdersSectionLabel extends StatelessWidget {
   }
 }
 
-class _OrderCard extends StatelessWidget {
+class _OrderCard extends StatefulWidget {
   const _OrderCard({
     required this.order,
     this.onCancel,
+    this.defaultShowMap = false,
   });
 
   final BakeryOrder order;
   final VoidCallback? onCancel;
+  final bool defaultShowMap;
+
+  @override
+  State<_OrderCard> createState() => _OrderCardState();
+}
+
+class _OrderCardState extends State<_OrderCard> {
+  late bool _showMap;
+
+  @override
+  void initState() {
+    super.initState();
+    _showMap = widget.defaultShowMap;
+  }
 
   @override
   Widget build(BuildContext context) {
+    final order = widget.order;
+    final onCancel = widget.onCancel;
     final date =
         DateFormat('MMM d, yyyy · h:mm a').format(order.createdAt.toLocal());
+    final canShowMap = !_isOrderClosed(order.status);
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.lg),
@@ -408,14 +431,38 @@ class _OrderCard extends StatelessWidget {
               cancellationReason: order.cancellationReason,
               cancelledBy: order.cancelledBy,
             ),
-            if (!_isOrderClosed(order.status)) ...[
-              const SizedBox(height: AppSpacing.md),
-              DeliveryMapTracker(
-                status: order.status,
-                isPickup: order.fulfillmentMethod == 'pickup',
-                deliveryZoneName: order.deliveryZoneName,
-                customerAddress: order.customerAddress,
+            if (canShowMap) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  onPressed: () => setState(() => _showMap = !_showMap),
+                  icon: Icon(
+                    _showMap ? Icons.map_rounded : Icons.map_outlined,
+                    size: 16,
+                  ),
+                  label: Text(
+                    _showMap ? 'Hide live delivery map' : 'Show live delivery map',
+                    style: const TextStyle(fontSize: 12.5),
+                  ),
+                ),
               ),
+              if (_showMap) ...[
+                const SizedBox(height: AppSpacing.xs),
+                DeliveryMapTracker(
+                  status: order.status,
+                  isPickup: order.fulfillmentMethod == 'pickup',
+                  deliveryZoneName: order.deliveryZoneName,
+                  customerAddress: order.customerAddress,
+                ),
+              ],
             ],
             const Divider(height: AppSpacing.xl),
             for (final item in order.items)
