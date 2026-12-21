@@ -166,49 +166,58 @@ class _OperationsScreenState extends ConsumerState<OperationsScreen>
                               ),
                             ),
                             const SizedBox(width: AppSpacing.sm),
-                            Flexible(
-                              child: Text(
-                                'Bakery Operations',
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .titleLarge
-                                    ?.copyWith(
-                                      fontSize: isCompact ? 18 : 22,
+                            Expanded(
+                              child: Row(
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      isCompact
+                                          ? 'Operations'
+                                          : 'Bakery Operations',
+                                      overflow: TextOverflow.ellipsis,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleLarge
+                                          ?.copyWith(
+                                            fontSize: isCompact ? 18 : 22,
+                                          ),
                                     ),
+                                  ),
+                                  if (!isCompact) ...[
+                                    const SizedBox(width: AppSpacing.sm),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 4,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.accent
+                                            .withValues(alpha: 0.1),
+                                        borderRadius:
+                                            BorderRadius.circular(999),
+                                        border: Border.all(
+                                          color: AppColors.accent
+                                              .withValues(alpha: 0.25),
+                                        ),
+                                      ),
+                                      child: Text(
+                                        userName != null &&
+                                                userName.isNotEmpty &&
+                                                userName.toLowerCase() !=
+                                                    roleLabel.toLowerCase()
+                                            ? '$roleLabel · $userName'
+                                            : roleLabel,
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                          color: AppColors.accent,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
                               ),
                             ),
-                            if (!isCompact) ...[
-                              const SizedBox(width: AppSpacing.sm),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: AppColors.accent.withValues(alpha: 0.1),
-                                  borderRadius: BorderRadius.circular(999),
-                                  border: Border.all(
-                                    color:
-                                        AppColors.accent.withValues(alpha: 0.25),
-                                  ),
-                                ),
-                                child: Text(
-                                  userName != null &&
-                                          userName.isNotEmpty &&
-                                          userName.toLowerCase() !=
-                                              roleLabel.toLowerCase()
-                                      ? '$roleLabel · $userName'
-                                      : roleLabel,
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.accent,
-                                  ),
-                                ),
-                              ),
-                            ],
-                            const Spacer(),
                             IconButton(
                               tooltip: _showMillie
                                   ? 'Hide Millie'
