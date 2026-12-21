@@ -679,10 +679,10 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
             )
           else if (!auth.isAuthenticated)
             IconButton(
-              tooltip: 'Track Order',
+              tooltip: 'Track order ticket',
               constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
               onPressed: () => context.push('/track-order'),
-              icon: const Icon(Icons.local_shipping_outlined),
+              icon: const Icon(Icons.confirmation_number_outlined),
             ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 2),

@@ -245,7 +245,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       if (mounted) {
         final viewOrders = await showOrderSuccessDialog(
           context,
-          isAuthenticated: true,
+          isAuthenticated: auth.isAuthenticated,
+          orderId: orderId,
         );
         if (mounted) {
           if (viewOrders) {

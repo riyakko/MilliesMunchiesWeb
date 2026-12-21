@@ -677,14 +677,14 @@ class BakeryService {
 
   Future<BakeryOrder?> lookupGuestOrder({
     required int orderId,
-    required String contact,
+    String? contact,
   }) async {
     try {
       final result = await _client.rpc<dynamic>(
         'lookup_guest_order',
         params: {
           'p_order_id': orderId,
-          'p_contact': contact.trim(),
+          'p_contact': contact?.trim() ?? '',
         },
       );
       if (result == null) return null;

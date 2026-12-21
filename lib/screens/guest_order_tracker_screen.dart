@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -8,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/bakery_service.dart';
 import '../theme/theme.dart';
+import '../utils/order_ticket.dart';
 import '../widgets/artisan_backdrop.dart';
 import '../widgets/content_container.dart';
 import '../widgets/delivery_map_tracker.dart';
@@ -94,7 +96,7 @@ class _GuestOrderTrackerScreenState
   void initState() {
     super.initState();
     if (widget.initialOrderId != null) {
-      _orderIdController.text = '${widget.initialOrderId}';
+      _orderIdController.text = formatOrderTicket(widget.initialOrderId!);
     }
     _loadRecent();
   }
@@ -136,18 +138,17 @@ class _GuestOrderTrackerScreenState
     final id = (snapshot['id'] as num?)?.toInt();
     final contact = snapshot['contact'] as String? ?? '';
     if (id == null) return;
-    _orderIdController.text = '$id';
+    _orderIdController.text = formatOrderTicket(id);
     _contactController.text = contact;
     await _lookup(fallbackSnapshot: snapshot);
   }
 
   Future<void> _lookup({Map<String, dynamic>? fallbackSnapshot}) async {
-    final rawId = _orderIdController.text.trim().replaceFirst('#', '');
-    final orderId = int.tryParse(rawId);
+    final orderId = parseOrderTicket(_orderIdController.text);
     final contact = _contactController.text.trim();
-    if (orderId == null || contact.isEmpty) {
+    if (orderId == null) {
       setState(() {
-        _error = 'Enter both your Order # and the phone or email from checkout.';
+        _error = 'Enter a valid Order Ticket (e.g. MM-0010 or 10).';
       });
       return;
     }
@@ -164,7 +165,7 @@ class _GuestOrderTrackerScreenState
       if (service != null) {
         live = await service.lookupGuestOrder(
           orderId: orderId,
-          contact: contact,
+          contact: contact.isEmpty ? null : contact,
         );
       }
       if (!mounted) return;
@@ -187,7 +188,7 @@ class _GuestOrderTrackerScreenState
         _order = null;
         _loading = false;
         _error =
-            'We couldn’t find Order #$orderId with that phone or email. Double-check both fields.';
+            'We couldn’t find ticket ${formatOrderTicket(orderId)}. Double-check the ticket code.';
       });
     } catch (error) {
       if (!mounted) return;
@@ -246,12 +247,12 @@ class _GuestOrderTrackerScreenState
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Guest Order Tracking',
+                            'Track by Order Ticket',
                             style: Theme.of(context).textTheme.titleLarge,
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            'Enter your Order # and the phone number or email you used at checkout to see live progress and delivery map.',
+                            'No account needed — enter your Order Ticket (e.g. MM-0010) to check live status and delivery progress.',
                             style: AppText.muted.copyWith(fontSize: 13),
                           ),
                           const SizedBox(height: AppSpacing.md),
@@ -260,17 +261,21 @@ class _GuestOrderTrackerScreenState
                               final wide = constraints.maxWidth >= 560;
                               final idField = TextFormField(
                                 controller: _orderIdController,
-                                keyboardType: TextInputType.number,
+                                textCapitalization:
+                                    TextCapitalization.characters,
                                 decoration: const InputDecoration(
-                                  labelText: 'Order #',
-                                  hintText: 'e.g. 12',
-                                  prefixIcon: Icon(Icons.tag),
+                                  labelText: 'Order Ticket',
+                                  hintText: 'MM-0010',
+                                  prefixIcon: Icon(
+                                    Icons.confirmation_number_outlined,
+                                  ),
                                 ),
+                                onFieldSubmitted: (_) => _lookup(),
                               );
                               final contactField = TextFormField(
                                 controller: _contactController,
                                 decoration: const InputDecoration(
-                                  labelText: 'Phone number or email',
+                                  labelText: 'Phone or email (optional)',
                                   hintText: '0917 123 4567 or you@email.com',
                                   prefixIcon: Icon(Icons.contact_phone_outlined),
                                 ),
@@ -328,7 +333,15 @@ class _GuestOrderTrackerScreenState
                                 ),
                                 for (final snap in _recentSnapshots)
                                   ActionChip(
-                                    label: Text('Order #${snap['id']}'),
+                                    avatar: const Icon(
+                                      Icons.confirmation_number_outlined,
+                                      size: 15,
+                                    ),
+                                    label: Text(
+                                      formatOrderTicket(
+                                        (snap['id'] as num).toInt(),
+                                      ),
+                                    ),
                                     onPressed: () => _selectRecent(snap),
                                   ),
                               ],
@@ -377,10 +390,46 @@ class _GuestOrderTrackerScreenState
                               Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(
-                                    'Order #${order.id}',
-                                    style:
-                                        Theme.of(context).textTheme.titleLarge,
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        formatOrderTicket(order.id),
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleLarge
+                                            ?.copyWith(
+                                              fontFeatures: const [
+                                                FontFeature.tabularFigures()
+                                              ],
+                                            ),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      IconButton(
+                                        tooltip: 'Copy ticket code',
+                                        visualDensity: VisualDensity.compact,
+                                        onPressed: () {
+                                          final code =
+                                              formatOrderTicket(order.id);
+                                          Clipboard.setData(
+                                            ClipboardData(text: code),
+                                          );
+                                          ScaffoldMessenger.of(context)
+                                            ..hideCurrentSnackBar()
+                                            ..showSnackBar(
+                                              SnackBar(
+                                                content: Text(
+                                                  'Copied ticket $code',
+                                                ),
+                                              ),
+                                            );
+                                        },
+                                        icon: const Icon(
+                                          Icons.copy_rounded,
+                                          size: 16,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                   Text(
                                     '${order.customerName} · ${DateFormat('MMM d, yyyy · h:mm a').format(order.createdAt.toLocal())}',

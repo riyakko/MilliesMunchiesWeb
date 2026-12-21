@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../features/auth/auth_controller.dart';
 import '../services/bakery_service.dart';
 import '../theme/theme.dart';
+import '../utils/order_ticket.dart';
 import '../widgets/cancel_order_dialog.dart';
 import '../widgets/content_container.dart';
 import '../widgets/delivery_map_tracker.dart';
@@ -378,8 +379,23 @@ class _OrderCard extends StatelessWidget {
               spacing: AppSpacing.md,
               runSpacing: AppSpacing.sm,
               children: [
-                Text('Order #${order.id}',
-                    style: Theme.of(context).textTheme.titleMedium),
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: AppSpacing.sm,
+                  children: [
+                    Text(
+                      formatOrderTicket(order.id),
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                    ),
+                    Text(
+                      'Order #${order.id}',
+                      style: AppText.muted.copyWith(fontSize: 12.5),
+                    ),
+                  ],
+                ),
                 StatusPill(order.status),
               ],
             ),

@@ -12,6 +12,7 @@ import 'admin_inventory_panel.dart';
 import 'admin_dashboard_panel.dart';
 import 'admin_voucher_panel.dart';
 import '../theme/theme.dart';
+import '../utils/order_ticket.dart';
 import '../models/ingredient.dart';
 import '../models/product_recipe.dart';
 import '../services/inventory_service.dart';
@@ -770,6 +771,7 @@ class _OrdersPanelState extends ConsumerState<_OrdersPanel> {
       final matchesCustomer = query.isEmpty ||
           order.customerName.toLowerCase().contains(query) ||
           order.id.toString().contains(query) ||
+          formatOrderTicket(order.id).toLowerCase().contains(query) ||
           (order.customerPhone?.toLowerCase().contains(query) ?? false) ||
           (order.customerEmail?.toLowerCase().contains(query) ?? false);
       return matchesStatus && matchesCustomer;
@@ -795,7 +797,7 @@ class _OrdersPanelState extends ConsumerState<_OrdersPanel> {
                   controller: _searchController,
                   onChanged: (_) => setState(() {}),
                   decoration: const InputDecoration(
-                    labelText: 'Search customer or order',
+                    labelText: 'Search ticket, customer, or order #',
                     prefixIcon: Icon(Icons.search),
                   ),
                 ),
@@ -1055,12 +1057,18 @@ class _OrderAdminCard extends StatelessWidget {
                       spacing: AppSpacing.sm,
                       children: [
                         Text(
-                          'Order #${order.id}',
-                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures()
-                                ],
-                              ),
+                          formatOrderTicket(order.id),
+                          style:
+                              Theme.of(context).textTheme.titleMedium?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures()
+                                    ],
+                                  ),
+                        ),
+                        Text(
+                          '#${order.id}',
+                          style: AppText.muted.copyWith(fontSize: 12.5),
                         ),
                         if (order.isGuest)
                           const Chip(
