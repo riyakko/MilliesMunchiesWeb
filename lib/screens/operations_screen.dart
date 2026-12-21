@@ -102,39 +102,32 @@ class _OperationsScreenState extends ConsumerState<OperationsScreen>
     final roleLabel = _isAdmin ? 'Admin' : 'Staff';
     final userName = auth.profile?.username.trim();
     final tabNames = _availableTabs.map((tab) {
-      switch (tab) {
-        case OperationsTab.dashboard:
-          return const Tab(
-              icon: Icon(Icons.insights_outlined, size: 20), text: 'Overview');
-        case OperationsTab.orders:
-          return const Tab(
-              icon: Icon(Icons.receipt_long_outlined, size: 20),
-              text: 'Orders');
-        case OperationsTab.menu:
-          return const Tab(
-              icon: Icon(Icons.cake_outlined, size: 20), text: 'Catalog');
-        case OperationsTab.inventory:
-          return const Tab(
-              icon: Icon(Icons.inventory_2_outlined, size: 20),
-              text: 'Inventory');
-        case OperationsTab.vouchers:
-          return const Tab(
-              icon: Icon(Icons.local_offer_outlined, size: 20),
-              text: 'Vouchers');
-        case OperationsTab.delivery:
-          return const Tab(
-              icon: Icon(Icons.delivery_dining_outlined, size: 20),
-              text: 'Delivery');
-        case OperationsTab.stock:
-          return const Tab(
-              icon: Icon(Icons.inventory_2_outlined, size: 20), text: 'Stock');
-      }
+      final (icon, label) = switch (tab) {
+        OperationsTab.dashboard => (Icons.insights_outlined, 'Overview'),
+        OperationsTab.orders => (Icons.receipt_long_outlined, 'Orders'),
+        OperationsTab.menu => (Icons.cake_outlined, 'Catalog'),
+        OperationsTab.inventory => (Icons.inventory_2_outlined, 'Inventory'),
+        OperationsTab.vouchers => (Icons.local_offer_outlined, 'Vouchers'),
+        OperationsTab.delivery => (Icons.delivery_dining_outlined, 'Delivery'),
+        OperationsTab.stock => (Icons.inventory_2_outlined, 'Stock'),
+      };
+      return Tab(
+        height: 36,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 16),
+            const SizedBox(width: 6),
+            Text(label),
+          ],
+        ),
+      );
     }).toList();
     final horizontalPad = isCompact ? AppSpacing.md : AppSpacing.lg;
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(134),
+        preferredSize: const Size.fromHeight(112),
         child: Material(
           color: AppColors.card,
           child: SafeArea(
@@ -285,9 +278,9 @@ class _OperationsScreenState extends ConsumerState<OperationsScreen>
                     ),
                   ),
                 ),
-                // TabBar row — full-bleed hairline borders, tabs aligned to 1120px grid
+                // TabBar row — sleek inline pill tabs aligned to the 1120px grid
                 Container(
-                  height: 74,
+                  height: 52,
                   decoration: const BoxDecoration(
                     border: Border(
                       top: BorderSide(color: AppColors.line),
@@ -297,32 +290,69 @@ class _OperationsScreenState extends ConsumerState<OperationsScreen>
                   child: Center(
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 1120),
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: isCompact ? 0 : AppSpacing.sm,
-                        ),
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: TabBar(
-                            controller: _tabs,
-                            isScrollable: true,
-                            tabAlignment: TabAlignment.start,
-                            indicatorColor: AppColors.accent,
-                            indicatorWeight: 2.5,
-                            labelColor: AppColors.text,
-                            unselectedLabelColor: AppColors.muted,
-                            dividerColor: Colors.transparent,
-                            labelStyle: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
+                      child: Stack(
+                        children: [
+                          Padding(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: isCompact ? AppSpacing.sm : AppSpacing.lg,
+                              vertical: 7,
                             ),
-                            unselectedLabelStyle: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: TabBar(
+                                controller: _tabs,
+                                isScrollable: true,
+                                tabAlignment: TabAlignment.start,
+                                indicator: BoxDecoration(
+                                  color: AppColors.accent.withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(999),
+                                  border: Border.all(
+                                    color:
+                                        AppColors.accent.withValues(alpha: 0.25),
+                                  ),
+                                ),
+                                indicatorSize: TabBarIndicatorSize.tab,
+                                splashBorderRadius: BorderRadius.circular(999),
+                                labelPadding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                ),
+                                labelColor: AppColors.text,
+                                unselectedLabelColor: AppColors.muted,
+                                dividerColor: Colors.transparent,
+                                labelStyle: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                                unselectedLabelStyle: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                                tabs: tabNames,
+                              ),
                             ),
-                            tabs: tabNames,
                           ),
-                        ),
+                          if (isCompact)
+                            Positioned(
+                              right: 0,
+                              top: 0,
+                              bottom: 0,
+                              width: 28,
+                              child: IgnorePointer(
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      begin: Alignment.centerLeft,
+                                      end: Alignment.centerRight,
+                                      colors: [
+                                        AppColors.card.withValues(alpha: 0),
+                                        AppColors.card,
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                   ),
