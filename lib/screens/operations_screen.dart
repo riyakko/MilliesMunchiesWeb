@@ -1039,7 +1039,7 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
                                     gridDelegate:
                                         const SliverGridDelegateWithFixedCrossAxisCount(
                                       crossAxisCount: 2,
-                                      mainAxisExtent: 86,
+                                      mainAxisExtent: 104,
                                       crossAxisSpacing: AppSpacing.md,
                                       mainAxisSpacing: AppSpacing.sm,
                                     ),

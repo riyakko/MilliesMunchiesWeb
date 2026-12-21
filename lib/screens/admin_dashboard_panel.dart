@@ -897,114 +897,91 @@ class _FrequencyChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final maxQty = rows.fold<int>(
-      0,
+    final topRows = rows.take(5).toList();
+    final maxQty = topRows.fold<int>(
+      1,
       (best, row) => _int(row['quantity']) > best ? _int(row['quantity']) : best,
     );
-    final interval = _intAxisInterval(maxQty);
     return Column(
+      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
       children: [
-        Expanded(
-          child: BarChart(
-            BarChartData(
-              minY: 0,
-              gridData: FlGridData(
-                show: true,
-                horizontalInterval: interval.toDouble(),
-                getDrawingHorizontalLine: (_) => FlLine(
-                  color: AppColors.line.withValues(alpha: 0.7),
-                  strokeWidth: 1,
-                  dashArray: const [4, 4],
-                ),
-                getDrawingVerticalLine: (_) => const FlLine(
-                  color: Colors.transparent,
-                  strokeWidth: 0,
-                ),
-              ),
-              borderData: FlBorderData(show: false),
-              barTouchData: BarTouchData(
-                touchTooltipData: BarTouchTooltipData(
-                  getTooltipColor: (_) => AppColors.text,
-                  getTooltipItem: (group, groupIndex, rod, rodIndex) {
-                    final name = rows[group.x]['product'] ?? 'Treat';
-                    return BarTooltipItem(
-                      '$name\n${rod.toY.round()} ordered',
-                      const TextStyle(
-                        color: AppColors.surface,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 11.5,
-                      ),
-                    );
-                  },
-                ),
-              ),
-              titlesData: FlTitlesData(
-                topTitles: const AxisTitles(
-                  sideTitles: SideTitles(showTitles: false),
-                ),
-                rightTitles: const AxisTitles(
-                  sideTitles: SideTitles(showTitles: false),
-                ),
-                bottomTitles: const AxisTitles(
-                  sideTitles: SideTitles(showTitles: false),
-                ),
-                leftTitles: AxisTitles(
-                  sideTitles: SideTitles(
-                    showTitles: true,
-                    interval: interval.toDouble(),
-                    reservedSize: 32,
-                    getTitlesWidget: (value, meta) {
-                      if (value != value.roundToDouble()) {
-                        return const SizedBox.shrink();
-                      }
-                      return Text(
-                        '${value.round()}',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+        for (var i = 0; i < topRows.length; i++)
+          Builder(
+            builder: (context) {
+              final qty = _int(topRows[i]['quantity']);
+              final name = '${topRows[i]['product'] ?? 'Treat'}';
+              final fraction = (qty / maxQty).clamp(0.06, 1.0);
+              return Semantics(
+                label: 'Rank ${i + 1}: $name, $qty ordered',
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        SizedBox(
+                          width: 20,
+                          child: Text(
+                            '${i + 1}.',
+                            style: AppText.muted.copyWith(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
                               fontFeatures: const [FontFeature.tabularFigures()],
                             ),
-                      );
-                    },
-                  ),
-                ),
-              ),
-              barGroups: [
-                for (var index = 0; index < rows.length; index++)
-                  BarChartGroupData(
-                    x: index,
-                    barRods: [
-                      BarChartRodData(
-                        toY: _int(rows[index]['quantity']).toDouble(),
-                        color: AppColors.accent,
-                        width: 16,
-                        borderRadius: const BorderRadius.vertical(
-                            top: Radius.circular(6)),
-                      ),
-                    ],
-                  ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: AppSpacing.xs),
-        SizedBox(
-          height: 74,
-          child: SingleChildScrollView(
-            child: Wrap(
-              spacing: AppSpacing.xs,
-              runSpacing: AppSpacing.xs,
-              children: [
-                for (var index = 0; index < rows.length; index++)
-                  Chip(
-                    visualDensity: VisualDensity.compact,
-                    label: Text(
-                      '${index + 1}. ${rows[index]['product']} · ${_int(rows[index]['quantity'])}',
-                      overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        Expanded(
+                          child: Text(
+                            name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w500,
+                              color: AppColors.text,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Text(
+                          '$qty',
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.text,
+                            fontFeatures: [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-              ],
-            ),
+                    const SizedBox(height: 6),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(999),
+                      child: SizedBox(
+                        height: 8,
+                        child: Stack(
+                          children: [
+                            Positioned.fill(
+                              child: ColoredBox(
+                                color: AppColors.line.withValues(alpha: 0.45),
+                              ),
+                            ),
+                            FractionallySizedBox(
+                              widthFactor: fraction,
+                              child: ColoredBox(
+                                color: i == 0
+                                    ? AppColors.accent
+                                    : AppColors.gold,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
           ),
-        ),
       ],
     );
   }
