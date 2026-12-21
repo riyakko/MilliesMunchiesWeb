@@ -1021,6 +1021,7 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
           child: Wrap(
             spacing: AppSpacing.md,
             runSpacing: AppSpacing.md,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               GradientButton(
                 icon: Icons.arrow_downward_rounded,
@@ -1029,6 +1030,23 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
               ),
               OutlinedButton(
                 onPressed: () => _scrollTo(_boxKey, section: 'Bakery Box'),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 48),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 24,
+                    vertical: 14,
+                  ),
+                  shape: const StadiumBorder(),
+                  side: BorderSide(
+                    color: AppColors.accent.withValues(alpha: 0.45),
+                    width: 1.25,
+                  ),
+                  foregroundColor: AppColors.text,
+                  textStyle: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
                 child: const Text('Build Your Own Box'),
               ),
             ],
