@@ -74,7 +74,7 @@ class _AdminVoucherPanelState extends ConsumerState<AdminVoucherPanel> {
             runSpacing: AppSpacing.md,
             children: [
               Text(
-                '${_vouchers.length} vouchers',
+                '${_vouchers.length} ${_vouchers.length == 1 ? 'voucher' : 'vouchers'}',
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               Wrap(
@@ -110,49 +110,130 @@ class _AdminVoucherPanelState extends ConsumerState<AdminVoucherPanel> {
                             builder: (context, constraints) {
                               if (constraints.maxWidth >= 760) {
                                 return SingleChildScrollView(
-                                  child: DataTable(
-                                    columns: const [
-                                      DataColumn(label: Text('Voucher')),
-                                      DataColumn(label: Text('Discount')),
-                                      DataColumn(label: Text('Eligibility')),
-                                      DataColumn(label: Text('Usage')),
-                                      DataColumn(label: Text('Status')),
-                                      DataColumn(label: Text('')),
-                                    ],
-                                    rows: _vouchers.map((voucher) {
-                                      final used =
-                                          _redemptions[voucher.id] ?? 0;
-                                      return DataRow(cells: [
-                                        DataCell(Column(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.center,
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(voucher.code),
-                                            Text(voucher.title,
-                                                style: AppText.muted),
+                                  child: Card(
+                                    clipBehavior: Clip.antiAlias,
+                                    child: SingleChildScrollView(
+                                      scrollDirection: Axis.horizontal,
+                                      child: ConstrainedBox(
+                                        constraints: BoxConstraints(
+                                          minWidth: constraints.maxWidth,
+                                        ),
+                                        child: DataTable(
+                                          dataRowMinHeight: 60,
+                                          dataRowMaxHeight: 72,
+                                          columns: const [
+                                            DataColumn(label: Text('Voucher')),
+                                            DataColumn(label: Text('Discount')),
+                                            DataColumn(
+                                                label: Text('Eligibility')),
+                                            DataColumn(label: Text('Usage')),
+                                            DataColumn(label: Text('Status')),
+                                            DataColumn(label: Text('')),
                                           ],
-                                        )),
-                                        DataCell(Text(voucher.discountLabel)),
-                                        DataCell(Text(
-                                            'Min. ${_money(voucher.minimumOrderAmount)}')),
-                                        DataCell(Text(
-                                          '$used${voucher.usageLimit == null ? '' : ' / ${voucher.usageLimit}'}',
-                                        )),
-                                        DataCell(Text(voucher.isActive
-                                            ? 'Active'
-                                            : 'Paused')),
-                                        DataCell(IconButton(
-                                          tooltip: 'Edit ${voucher.code}',
-                                          onPressed: service == null
-                                              ? null
-                                              : () => _editVoucher(
-                                                  service, voucher),
-                                          icon: const Icon(Icons.edit_outlined),
-                                        )),
-                                      ]);
-                                    }).toList(),
+                                          rows: _vouchers.map((voucher) {
+                                            final used =
+                                                _redemptions[voucher.id] ?? 0;
+                                            final statusColor = voucher.isActive
+                                                ? AppColors.ok
+                                                : AppColors.muted;
+                                            return DataRow(cells: [
+                                              DataCell(Column(
+                                                mainAxisSize: MainAxisSize.min,
+                                                mainAxisAlignment:
+                                                    MainAxisAlignment.center,
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    voucher.code,
+                                                    style: const TextStyle(
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                    ),
+                                                  ),
+                                                  const SizedBox(height: 2),
+                                                  Text(
+                                                    voucher.title,
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: AppText.muted
+                                                        .copyWith(fontSize: 12),
+                                                  ),
+                                                ],
+                                              )),
+                                              DataCell(Text(
+                                                voucher.discountLabel,
+                                                style: const TextStyle(
+                                                  fontFeatures: [
+                                                    FontFeature.tabularFigures()
+                                                  ],
+                                                ),
+                                              )),
+                                              DataCell(Text(
+                                                'Min. ${_money(voucher.minimumOrderAmount)}',
+                                                style: const TextStyle(
+                                                  fontFeatures: [
+                                                    FontFeature.tabularFigures()
+                                                  ],
+                                                ),
+                                              )),
+                                              DataCell(Text(
+                                                '$used${voucher.usageLimit == null ? '' : ' / ${voucher.usageLimit}'}',
+                                                style: const TextStyle(
+                                                  fontFeatures: [
+                                                    FontFeature.tabularFigures()
+                                                  ],
+                                                ),
+                                              )),
+                                              DataCell(
+                                                Container(
+                                                  padding: const EdgeInsets
+                                                      .symmetric(
+                                                    horizontal: 10,
+                                                    vertical: 4,
+                                                  ),
+                                                  decoration: BoxDecoration(
+                                                    color: statusColor
+                                                        .withValues(
+                                                            alpha: 0.12),
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                            999),
+                                                  ),
+                                                  child: Text(
+                                                    voucher.isActive
+                                                        ? 'Active'
+                                                        : 'Paused',
+                                                    style: TextStyle(
+                                                      fontSize: 12,
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                      color: statusColor,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                              DataCell(IconButton(
+                                                tooltip:
+                                                    'Edit ${voucher.code}',
+                                                constraints:
+                                                    const BoxConstraints(
+                                                  minWidth: 44,
+                                                  minHeight: 44,
+                                                ),
+                                                onPressed: service == null
+                                                    ? null
+                                                    : () => _editVoucher(
+                                                        service, voucher),
+                                                icon: const Icon(
+                                                    Icons.edit_outlined),
+                                              )),
+                                            ]);
+                                          }).toList(),
+                                        ),
+                                      ),
+                                    ),
                                   ),
                                 );
                               }
