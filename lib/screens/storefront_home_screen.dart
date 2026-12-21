@@ -665,6 +665,7 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
           if (width >= 768)
             IconButton(
               tooltip: _searchOpen ? 'Close search' : 'Search treats',
+              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
               onPressed: _openSearch,
               icon: Icon(_searchOpen ? Icons.close : Icons.search),
             ),
@@ -678,6 +679,8 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
                     : 'Cart empty',
                 child: IconButton(
                   tooltip: 'Open cart',
+                  constraints:
+                      const BoxConstraints(minWidth: 44, minHeight: 44),
                   onPressed: _openCart,
                   icon: AnimatedCartBadge(
                     count: _cartCount,
@@ -758,14 +761,33 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
                         child: Text('Sign Out'),
                       ),
                     ],
-                    child: Chip(
-                      avatar: const Icon(Icons.person, size: 16),
-                      label: Text(
-                        showWideNavigation
-                            ? '${auth.profile?.username ?? 'Account'} (${auth.role.label})'
-                            : auth.role.label,
-                      ),
-                    ),
+                    child: width < 480
+                        ? Semantics(
+                            button: true,
+                            label: 'Account menu (${auth.role.label})',
+                            child: Container(
+                              width: 44,
+                              height: 44,
+                              decoration: BoxDecoration(
+                                color: AppColors.surface,
+                                shape: BoxShape.circle,
+                                border: Border.all(color: AppColors.line),
+                              ),
+                              child: const Icon(
+                                Icons.person_outline,
+                                size: 20,
+                                color: AppColors.text,
+                              ),
+                            ),
+                          )
+                        : Chip(
+                            avatar: const Icon(Icons.person, size: 16),
+                            label: Text(
+                              showWideNavigation
+                                  ? '${auth.profile?.username ?? 'Account'} (${auth.role.label})'
+                                  : auth.role.label,
+                            ),
+                          ),
                   ),
           ),
         ],
@@ -1386,68 +1408,252 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
         icon: Icons.bakery_dining_outlined,
         title: 'Small-Batch Quality',
         body:
-            'Real butter, Belgian couverture chocolate, and no preservatives. Just honest, lovely ingredients.',
+            'Real butter, Belgian couverture chocolate, and zero preservatives. Just honest, lovely ingredients.',
       ),
       _Feature(
         icon: Icons.local_fire_department_outlined,
         title: 'Baked to Order',
         body:
-            'Never sitting on shelves. Each batch is baked fresh so your treats arrive at their very best.',
+            'Never sitting on shelves. Each batch is baked fresh so your treats arrive warm, soft, and at their best.',
       ),
       _Feature(
         icon: Icons.card_giftcard_outlined,
         title: 'Gifts Made Personal',
         body:
-            'Hand-packed gift and event boxes, finished with a personalized note for someone special.',
+            'Hand-packed gift and event boxes, finished with a handwritten note for someone special.',
       ),
     ];
+
+    Widget manifesto(bool wide) => Container(
+          padding: EdgeInsets.all(wide ? AppSpacing.xxl : AppSpacing.xl),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(AppRadius.modal),
+            border: Border.all(color: AppColors.line),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Our Story',
+                style: AppText.muted.copyWith(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.accent,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                'A Little More Love\nin Every Bite',
+                style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                      height: 1.15,
+                    ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              Text(
+                'What started as late-night test batches for family and friends grew into Millie’s Munchies — a homegrown kitchen obsessed with chewy centers, crisp edges, and generous fillings.',
+                style: AppText.muted.copyWith(
+                  fontSize: 14,
+                  height: 1.65,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              const Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.sm,
+                children: [
+                  _StoryTag(label: 'Real Butter'),
+                  _StoryTag(label: 'Belgian Chocolate'),
+                  _StoryTag(label: 'Zero Preservatives'),
+                ],
+              ),
+            ],
+          ),
+        );
+
+    Widget pillars() => Column(
+          children: [
+            for (var index = 0; index < features.length; index++) ...[
+              _EditorialPillarRow(
+                number: '0${index + 1}',
+                feature: features[index],
+              ),
+              if (index != features.length - 1)
+                const Divider(color: AppColors.line, height: 1),
+            ],
+          ],
+        );
+
     return Container(
       key: _storyKey,
       padding: const EdgeInsets.only(bottom: AppSpacing.section),
-      child: Column(
-        children: [
-          const _SectionHeading(
-            title: 'A Little More Love in Every Bite',
-            subtitle:
-                'Thoughtfully made, warmly shared — that’s the Millie’s Munchies way.',
-          ),
-          const SizedBox(height: AppSpacing.xl),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final columns = constraints.maxWidth > 800 ? 3 : 1;
-              if (columns == 1) {
-                return Column(
-                  children: [
-                    for (var index = 0; index < features.length; index++) ...[
-                      _FeatureCard(feature: features[index]),
-                      if (index != features.length - 1)
-                        const SizedBox(height: AppSpacing.md),
-                    ],
-                  ],
-                );
-              }
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  for (var index = 0; index < features.length; index++) ...[
-                    Expanded(child: _FeatureCard(feature: features[index])),
-                    if (index != features.length - 1)
-                      const SizedBox(width: AppSpacing.lg),
-                  ],
-                ],
-              );
-            },
-          ),
-        ],
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final wide = constraints.maxWidth >= 840;
+          if (!wide) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                manifesto(false),
+                const SizedBox(height: AppSpacing.xl),
+                pillars(),
+              ],
+            );
+          }
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(flex: 5, child: manifesto(true)),
+              const SizedBox(width: AppSpacing.xxl),
+              Expanded(flex: 6, child: pillars()),
+            ],
+          );
+        },
       ),
     );
   }
 
+  Future<void> _openFaqModal() async {
+    const faqs = [
+      (
+        q: 'How does delivery and pickup work?',
+        a: 'We bake fresh daily from 9:00 AM – 6:00 PM. Choose your preferred delivery slot or local pickup time right at checkout.'
+      ),
+      (
+        q: 'How should I store and reheat my treats?',
+        a: 'Cookies and crinkles stay soft for up to 3 days in an airtight container at room temp (or 1 week chilled). Warm for 10–15 seconds in the microwave for a gooey center. Burnt Basque Cheesecake is best served chilled.'
+      ),
+      (
+        q: 'Can I mix flavors in a Bakery Box?',
+        a: 'Yes! Use the Build Your Own Box banner to pick a 5-piece or 6-piece box and mix any of our signature cookie flavors.'
+      ),
+      (
+        q: 'What allergens are in your kitchen?',
+        a: 'Our treats contain wheat, eggs, and dairy, and are baked in a kitchen that handles nuts and chocolate. Tap any treat card to see its full ingredient list.'
+      ),
+    ];
+
+    Widget content(BuildContext ctx) => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Frequently Asked Questions',
+                    style: Theme.of(ctx).textTheme.titleLarge,
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Close FAQs',
+                  constraints:
+                      const BoxConstraints(minWidth: 44, minHeight: 44),
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  icon: const Icon(Icons.close_rounded),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              'Quick answers on freshness, delivery, and custom boxes.',
+              style: AppText.muted.copyWith(fontSize: 13),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(
+                  children: [
+                    for (final item in faqs)
+                      Theme(
+                        data: Theme.of(ctx)
+                            .copyWith(dividerColor: AppColors.line),
+                        child: ExpansionTile(
+                          tilePadding: EdgeInsets.zero,
+                          childrenPadding: const EdgeInsets.only(
+                            bottom: AppSpacing.md,
+                          ),
+                          title: Text(
+                            item.q,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.text,
+                            ),
+                          ),
+                          children: [
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                item.a,
+                                style: AppText.muted.copyWith(
+                                  fontSize: 13,
+                                  height: 1.55,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        );
+
+    final isWide = MediaQuery.sizeOf(context).width >= 680;
+    if (isWide) {
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => Dialog(
+          backgroundColor: AppColors.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.modal),
+          ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560, maxHeight: 580),
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.xl),
+              child: content(ctx),
+            ),
+          ),
+        ),
+      );
+    } else {
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: AppColors.surface,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        builder: (ctx) => ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(ctx).height * 0.8,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+            child: content(ctx),
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<void> _launchExternalUri(String rawUrl) async {
+    final uri = Uri.parse(rawUrl);
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
+  }
+
   Widget _buildFooter(double width) {
+    final isMobile = width < 600;
     return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: width < 600 ? 24 : 48,
-        vertical: AppSpacing.xxl,
+      padding: EdgeInsets.fromLTRB(
+        isMobile ? 24 : 48,
+        AppSpacing.xxl,
+        isMobile ? 24 : 48,
+        96,
       ),
       decoration: const BoxDecoration(
         color: AppColors.surface,
@@ -1465,20 +1671,26 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
                   const SizedBox(height: AppSpacing.md),
                   Text(
                     'Small-batch, big-hearted treats baked fresh in the Philippines.',
-                    style: AppText.muted.copyWith(fontSize: 13),
+                    style: AppText.muted.copyWith(fontSize: 13, height: 1.5),
                   ),
                   const SizedBox(height: AppSpacing.md),
                   const Row(
                     children: [
                       _SocialButton(
-                          icon: Icons.camera_alt_outlined,
-                          url: AppConfig.instagramUrl),
+                        label: 'Instagram',
+                        icon: Icons.camera_alt_outlined,
+                        url: AppConfig.instagramUrl,
+                      ),
                       _SocialButton(
-                          icon: Icons.facebook_rounded,
-                          url: AppConfig.facebookUrl),
+                        label: 'Facebook',
+                        icon: Icons.facebook_rounded,
+                        url: AppConfig.facebookUrl,
+                      ),
                       _SocialButton(
-                          icon: Icons.music_note_rounded,
-                          url: AppConfig.tiktokUrl),
+                        label: 'TikTok',
+                        icon: Icons.music_note_rounded,
+                        url: AppConfig.tiktokUrl,
+                      ),
                     ],
                   ),
                 ],
@@ -1487,36 +1699,49 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
                 title: 'Quick Links',
                 children: [
                   _FooterLink(
-                      'Menu', () => _scrollTo(_menuKey, section: 'Menu')),
-                  _FooterLink('Build a Box',
-                      () => _scrollTo(_boxKey, section: 'Bakery Box')),
-                  _FooterLink(
-                    'Order Tracking',
-                    () => _showMessage(
-                        'Order tracking will be available at checkout.'),
+                    'Menu',
+                    () => _scrollTo(_menuKey, section: 'Menu'),
                   ),
                   _FooterLink(
-                      'FAQs',
-                      () => _showMessage(
-                          'Message us and we’ll be happy to help.')),
+                    'Build a Box',
+                    () => _scrollTo(_boxKey, section: 'Bakery Box'),
+                  ),
+                  _FooterLink(
+                    'My Orders',
+                    () => context.push('/orders'),
+                  ),
+                  _FooterLink(
+                    'FAQs',
+                    _openFaqModal,
+                  ),
                 ],
               );
               final details = _FooterColumn(
                 title: 'Visit & Say Hello',
                 children: [
-                  const Text('Open daily · 9:00 AM – 6:00 PM'),
-                  const Text('Local pickup & same-day delivery'),
-                  const Text(AppConfig.phoneDisplay),
-                  const Text(AppConfig.email),
-                ]
-                    .map((child) => Padding(
-                          padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                          child: DefaultTextStyle(
-                            style: AppText.muted.copyWith(fontSize: 12.5),
-                            child: child,
-                          ),
-                        ))
-                    .toList(),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                    child: Text(
+                      'Open daily · 9:00 AM – 6:00 PM',
+                      style: AppText.muted.copyWith(fontSize: 13),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                    child: Text(
+                      'Local pickup & same-day delivery',
+                      style: AppText.muted.copyWith(fontSize: 13),
+                    ),
+                  ),
+                  _FooterLink(
+                    AppConfig.phoneDisplay,
+                    () => _launchExternalUri('tel:${AppConfig.phoneTel}'),
+                  ),
+                  _FooterLink(
+                    AppConfig.email,
+                    () => _launchExternalUri('mailto:${AppConfig.email}'),
+                  ),
+                ],
               );
               if (stacked) {
                 return Column(
@@ -1547,7 +1772,7 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
           const SizedBox(height: AppSpacing.md),
           Text(
             '© 2026 Millie’s Munchies Artisan Bakery',
-            style: AppText.muted.copyWith(fontSize: 11.5),
+            style: AppText.muted.copyWith(fontSize: 12),
             textAlign: TextAlign.center,
           ),
         ],
@@ -2623,37 +2848,91 @@ class _Feature {
   final String body;
 }
 
-class _FeatureCard extends StatelessWidget {
-  const _FeatureCard({required this.feature});
+class _StoryTag extends StatelessWidget {
+  const _StoryTag({required this.label});
 
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: AppColors.background,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: AppColors.line),
+        ),
+        child: Text(
+          label,
+          style: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: AppColors.text,
+          ),
+        ),
+      );
+}
+
+class _EditorialPillarRow extends StatelessWidget {
+  const _EditorialPillarRow({
+    required this.number,
+    required this.feature,
+  });
+
+  final String number;
   final _Feature feature;
 
   @override
-  Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.xl),
-        child: Column(
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
+        child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Container(
-              width: 48,
-              height: 48,
-              decoration: const BoxDecoration(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
                 color: AppColors.surface,
-                shape: BoxShape.circle,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.line),
               ),
-              child: Icon(feature.icon, color: AppColors.accent),
+              child: Icon(feature.icon, color: AppColors.accent, size: 22),
             ),
-            const SizedBox(height: AppSpacing.md),
-            Text(feature.title, style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: AppSpacing.sm),
-            Text(feature.body, style: AppText.muted.copyWith(fontSize: 12.5)),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Text(
+                        number,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.accent,
+                          fontFeatures: [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: Text(
+                          feature.title,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    feature.body,
+                    style: AppText.muted.copyWith(fontSize: 13, height: 1.55),
+                  ),
+                ],
+              ),
+            ),
           ],
         ),
-      ),
-    );
-  }
+      );
 }
 
 class _FooterColumn extends StatelessWidget {
@@ -2685,19 +2964,39 @@ class _FooterLink extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+    return Semantics(
+      button: true,
+      label: label,
       child: InkWell(
         onTap: onTap,
-        child: Text(label, style: AppText.muted.copyWith(fontSize: 12.5)),
+        borderRadius: BorderRadius.circular(6),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 36),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              label,
+              style: AppText.muted.copyWith(
+                fontSize: 13,
+                decoration: TextDecoration.underline,
+                decorationColor: AppColors.line,
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
 }
 
 class _SocialButton extends StatelessWidget {
-  const _SocialButton({required this.icon, required this.url});
+  const _SocialButton({
+    required this.label,
+    required this.icon,
+    required this.url,
+  });
 
+  final String label;
   final IconData icon;
   final String url;
 
@@ -2710,10 +3009,15 @@ class _SocialButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return IconButton(
-      tooltip: 'Open social page',
-      onPressed: _launch,
-      icon: Icon(icon, color: AppColors.accent),
+    return Semantics(
+      button: true,
+      label: 'Open Millie’s Munchies on $label',
+      child: IconButton(
+        tooltip: label,
+        constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+        onPressed: _launch,
+        icon: Icon(icon, color: AppColors.accent),
+      ),
     );
   }
 }
