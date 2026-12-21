@@ -153,7 +153,9 @@ class _OperationsScreenState extends ConsumerState<OperationsScreen>
                   ),
                 ),
                 child: Text(
-                  userName != null && userName.isNotEmpty
+                  userName != null &&
+                          userName.isNotEmpty &&
+                          userName.toLowerCase() != roleLabel.toLowerCase()
                       ? '$roleLabel · $userName'
                       : roleLabel,
                   style: const TextStyle(
@@ -373,11 +375,14 @@ class _OrdersPanelState extends ConsumerState<_OrdersPanel> {
     }).toList();
 
     final isCompact = MediaQuery.sizeOf(context).width < 600;
-    return Padding(
-      padding: EdgeInsets.all(isCompact ? AppSpacing.md : AppSpacing.lg),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1160),
+        child: Padding(
+          padding: EdgeInsets.all(isCompact ? AppSpacing.md : AppSpacing.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
           Wrap(
             spacing: AppSpacing.md,
             runSpacing: AppSpacing.md,
@@ -495,6 +500,8 @@ class _OrdersPanelState extends ConsumerState<_OrdersPanel> {
                           ),
           ),
         ],
+      ),
+    ),
       ),
     );
   }

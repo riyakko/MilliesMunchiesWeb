@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../services/bakery_service.dart';
 import '../theme/theme.dart';
 import '../utils/sales_summary.dart';
+import '../widgets/budget_donut.dart';
 
 class AdminDashboardPanel extends ConsumerStatefulWidget {
   const AdminDashboardPanel({super.key});
@@ -63,10 +64,12 @@ class _AdminDashboardPanelState extends ConsumerState<AdminDashboardPanel> {
       onRefresh: _loadMetrics,
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1400),
+          constraints: const BoxConstraints(maxWidth: 1320),
           child: LayoutBuilder(
             builder: (context, constraints) {
-              final isWide = constraints.maxWidth >= 900;
+              final maxW = constraints.maxWidth;
+              final isDesktopWide = maxW >= 1180;
+              final isMedium = maxW >= 740 && maxW < 1180;
               final trendCard = _ChartCard(
                 title: 'Completed revenue trend',
                 child: trend.isEmpty
@@ -75,12 +78,7 @@ class _AdminDashboardPanelState extends ConsumerState<AdminDashboardPanel> {
                       )
                     : _RevenueChart(rows: trend),
               );
-              final statusCard = _ChartCard(
-                title: 'Orders by status',
-                child: statuses.isEmpty
-                    ? const _EmptyChart(message: 'No orders to chart yet.')
-                    : _StatusChart(rows: statuses),
-              );
+              final statusCard = _buildStatusDonutCard(statuses);
               final stockCard = _ChartCard(
                 title: 'Stock availability',
                 child: stock.isEmpty
@@ -105,11 +103,11 @@ class _AdminDashboardPanelState extends ConsumerState<AdminDashboardPanel> {
               );
 
               return ListView(
-                padding: const EdgeInsets.all(AppSpacing.lg),
+                padding: EdgeInsets.all(maxW < 600 ? AppSpacing.md : AppSpacing.lg),
                 children: [
                   _SalesSummarySection(
                     stream: _ordersStream,
-                    wide: isWide,
+                    maxWidth: maxW,
                     onRetry: () => setState(() {
                       _ordersStream =
                           ref.read(bakeryServiceProvider)?.watchOrders();
@@ -117,20 +115,20 @@ class _AdminDashboardPanelState extends ConsumerState<AdminDashboardPanel> {
                   ),
                   if (_loading) ...[
                     const SizedBox(height: AppSpacing.lg),
-                    _AdminChartsSkeleton(wide: isWide),
+                    _AdminChartsSkeleton(wide: isDesktopWide),
                   ],
                   if (_error != null)
                     _DashboardMessage(message: _error!, onRetry: _loadMetrics),
                   if (!_loading && _error == null) ...[
                     const SizedBox(height: AppSpacing.lg),
-                    if (isWide) ...[
+                    if (isDesktopWide) ...[
                       IntrinsicHeight(
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Expanded(flex: 2, child: trendCard),
+                            Expanded(flex: 7, child: trendCard),
                             const SizedBox(width: AppSpacing.lg),
-                            Expanded(flex: 1, child: statusCard),
+                            Expanded(flex: 5, child: statusCard),
                           ],
                         ),
                       ),
@@ -147,16 +145,40 @@ class _AdminDashboardPanelState extends ConsumerState<AdminDashboardPanel> {
                           ],
                         ),
                       ),
+                    ] else if (isMedium) ...[
+                      trendCard,
+                      const SizedBox(height: AppSpacing.lg),
+                      IntrinsicHeight(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(child: statusCard),
+                            const SizedBox(width: AppSpacing.lg),
+                            Expanded(child: volumeCard),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.lg),
+                      IntrinsicHeight(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(child: stockCard),
+                            const SizedBox(width: AppSpacing.lg),
+                            Expanded(child: frequencyCard),
+                          ],
+                        ),
+                      ),
                     ] else ...[
                       trendCard,
                       const SizedBox(height: AppSpacing.md),
                       statusCard,
                       const SizedBox(height: AppSpacing.md),
-                      stockCard,
+                      volumeCard,
                       const SizedBox(height: AppSpacing.md),
                       frequencyCard,
                       const SizedBox(height: AppSpacing.md),
-                      volumeCard,
+                      stockCard,
                     ],
                     const SizedBox(height: AppSpacing.md),
                     Text(
@@ -173,17 +195,52 @@ class _AdminDashboardPanelState extends ConsumerState<AdminDashboardPanel> {
       ),
     );
   }
+
+  Widget _buildStatusDonutCard(List<Map<String, dynamic>> statuses) {
+    const palette = [
+      AppColors.accent, // Rich cocoa
+      AppColors.gold, // Warm caramel gold
+      Color(0xFF5D84A8), // Muted slate blue
+      Color(0xFF538E6B), // Bakery sage green
+      AppColors.danger, // Terracotta red
+    ];
+    final nonZero = statuses.where((row) => _int(row['count']) > 0).toList();
+    if (nonZero.isEmpty) {
+      return const _ChartCard(
+        title: 'Orders by status',
+        child: _EmptyChart(message: 'No orders to chart yet.'),
+      );
+    }
+    final slices = [
+      for (var i = 0; i < nonZero.length; i++)
+        BudgetDonutSlice(
+          label: '${nonZero[i]['status'] ?? 'Other'}',
+          value: _int(nonZero[i]['count']),
+          color: palette[i % palette.length],
+        ),
+    ];
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: BudgetDonut(
+          title: 'Orders by status',
+          slices: slices,
+          centerSubtitle: 'Total orders',
+        ),
+      ),
+    );
+  }
 }
 
 class _SalesSummarySection extends StatelessWidget {
   const _SalesSummarySection({
     required this.stream,
-    required this.wide,
+    required this.maxWidth,
     required this.onRetry,
   });
 
   final Stream<List<BakeryOrder>>? stream;
-  final bool wide;
+  final double maxWidth;
   final VoidCallback onRetry;
 
   @override
@@ -204,7 +261,7 @@ class _SalesSummarySection extends StatelessWidget {
         }
         if (snapshot.connectionState == ConnectionState.waiting &&
             !snapshot.hasData) {
-          return _AdminKpiSkeleton(wide: wide);
+          return _AdminKpiSkeleton(wide: maxWidth >= 1100);
         }
         final totals = summarizeSales(
           snapshot.data ?? const <BakeryOrder>[],
@@ -257,7 +314,8 @@ class _SalesSummarySection extends StatelessWidget {
             const SizedBox(height: AppSpacing.md),
             LayoutBuilder(
               builder: (context, constraints) {
-                if (wide) {
+                final w = constraints.maxWidth;
+                if (w >= 1080) {
                   return Row(
                     children: [
                       for (var index = 0; index < cards.length; index++) ...[
@@ -270,15 +328,38 @@ class _SalesSummarySection extends StatelessWidget {
                   );
                 }
 
-                final cardWidth = (constraints.maxWidth - AppSpacing.md) / 2;
+                if (w >= 640) {
+                  return Column(
+                    children: [
+                      Row(
+                        children: [
+                          for (var i = 0; i < 3; i++) ...[
+                            if (i > 0) const SizedBox(width: AppSpacing.md),
+                            Expanded(child: _OverviewKpiCard(data: cards[i])),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      Row(
+                        children: [
+                          Expanded(child: _OverviewKpiCard(data: cards[3])),
+                          const SizedBox(width: AppSpacing.md),
+                          Expanded(child: _OverviewKpiCard(data: cards[4])),
+                        ],
+                      ),
+                    ],
+                  );
+                }
+
+                final cardWidth = (w - AppSpacing.md) / 2;
                 return Wrap(
                   spacing: AppSpacing.md,
                   runSpacing: AppSpacing.md,
                   children: [
-                    for (final card in cards)
+                    for (var i = 0; i < cards.length; i++)
                       SizedBox(
-                        width: cardWidth,
-                        child: _OverviewKpiCard(data: card),
+                        width: i == cards.length - 1 ? w : cardWidth,
+                        child: _OverviewKpiCard(data: cards[i]),
                       ),
                   ],
                 );
@@ -533,7 +614,7 @@ class _RevenueChart extends StatelessWidget {
                     right: AppSpacing.xs,
                   ),
                   child: Text(
-                    month == null ? '' : DateFormat('MMM yy').format(month),
+                    month == null ? '' : DateFormat('MMM').format(month),
                     maxLines: 1,
                     softWrap: false,
                     style: Theme.of(context).textTheme.bodySmall,
@@ -562,62 +643,6 @@ class _RevenueChart extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _StatusChart extends StatelessWidget {
-  const _StatusChart({required this.rows});
-
-  final List<Map<String, dynamic>> rows;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = [
-      AppColors.accent,
-      AppColors.gold,
-      const Color(0xFF6898C9),
-      const Color(0xFF66A77D),
-      AppColors.danger,
-    ];
-    final nonZero = rows.where((row) => _int(row['count']) > 0).toList();
-    if (nonZero.isEmpty) {
-      return const _EmptyChart(message: 'No orders to chart yet.');
-    }
-    return Row(
-      children: [
-        Expanded(
-          child: PieChart(
-            PieChartData(
-              sectionsSpace: 2,
-              centerSpaceRadius: 38,
-              sections: [
-                for (var index = 0; index < nonZero.length; index++)
-                  PieChartSectionData(
-                    value: _int(nonZero[index]['count']).toDouble(),
-                    color: colors[index % colors.length],
-                    radius: 54,
-                    showTitle: false,
-                  ),
-              ],
-            ),
-          ),
-        ),
-        Expanded(
-          child: Wrap(
-            direction: Axis.vertical,
-            spacing: AppSpacing.sm,
-            children: [
-              for (var index = 0; index < nonZero.length; index++)
-                _LegendItem(
-                  color: colors[index % colors.length],
-                  text:
-                      '${nonZero[index]['status']} · ${_int(nonZero[index]['count'])}',
-                ),
-            ],
-          ),
-        ),
-      ],
     );
   }
 }
@@ -720,7 +745,7 @@ class _OrderVolumeChart extends StatelessWidget {
                     right: AppSpacing.xs,
                   ),
                   child: Text(
-                    month == null ? '' : DateFormat('MMM yy').format(month),
+                    month == null ? '' : DateFormat('MMM').format(month),
                     maxLines: 1,
                     softWrap: false,
                     style: Theme.of(context).textTheme.bodySmall,
@@ -991,27 +1016,6 @@ class _FrequencyChart extends StatelessWidget {
       ],
     );
   }
-}
-
-class _LegendItem extends StatelessWidget {
-  const _LegendItem({required this.color, required this.text});
-
-  final Color color;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 10,
-            height: 10,
-            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-          ),
-          const SizedBox(width: AppSpacing.xs),
-          Text(text, style: Theme.of(context).textTheme.bodySmall),
-        ],
-      );
 }
 
 class _EmptyChart extends StatelessWidget {
