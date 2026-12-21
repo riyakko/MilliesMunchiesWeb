@@ -45,6 +45,8 @@ class _OperationsScreenState extends ConsumerState<OperationsScreen>
   final ValueNotifier<MillieCatEvent?> _millieEvents = ValueNotifier(null);
   bool _showMillie = true;
   DateTime _lastMillieQuipAt = DateTime.fromMillisecondsSinceEpoch(0);
+  StreamSubscription<List<BakeryOrder>>? _pendingBadgeSub;
+  int _pendingCount = 0;
 
   @override
   void initState() {
@@ -67,6 +69,19 @@ class _OperationsScreenState extends ConsumerState<OperationsScreen>
       vsync: this,
     );
     _tabs.addListener(_onTabChanged);
+    final service = ref.read(bakeryServiceProvider);
+    if (service != null) {
+      _pendingBadgeSub = service.watchOrders().listen(
+        (orders) {
+          final count =
+              orders.where((o) => o.status == 'Pending').length;
+          if (mounted && count != _pendingCount) {
+            setState(() => _pendingCount = count);
+          }
+        },
+        onError: (_) {},
+      );
+    }
   }
 
   void _onTabChanged() {
@@ -100,6 +115,7 @@ class _OperationsScreenState extends ConsumerState<OperationsScreen>
 
   @override
   void dispose() {
+    unawaited(_pendingBadgeSub?.cancel());
     _tabs.removeListener(_onTabChanged);
     _tabs.dispose();
     _millieEvents.dispose();
@@ -116,6 +132,7 @@ class _OperationsScreenState extends ConsumerState<OperationsScreen>
     final (activeIcon, activeLabel) = _tabMeta(activeTab);
     final tabNames = _availableTabs.map((tab) {
       final (icon, label) = _tabMeta(tab);
+      final showBadge = tab == OperationsTab.orders && _pendingCount > 0;
       return Tab(
         height: 36,
         child: Row(
@@ -124,6 +141,25 @@ class _OperationsScreenState extends ConsumerState<OperationsScreen>
             Icon(icon, size: 16),
             const SizedBox(width: 6),
             Text(label),
+            if (showBadge) ...[
+              const SizedBox(width: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFB45309),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  '$_pendingCount',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.card,
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
       );
@@ -230,6 +266,33 @@ class _OperationsScreenState extends ConsumerState<OperationsScreen>
                                               : AppColors.muted,
                                         ),
                                       ),
+                                      trailing: _availableTabs[i] ==
+                                                  OperationsTab.orders &&
+                                              _pendingCount > 0
+                                          ? Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                horizontal: 8,
+                                                vertical: 2,
+                                              ),
+                                              decoration: BoxDecoration(
+                                                color: const Color(0xFFB45309),
+                                                borderRadius:
+                                                    BorderRadius.circular(999),
+                                              ),
+                                              child: Text(
+                                                '$_pendingCount',
+                                                style: const TextStyle(
+                                                  fontSize: 11.5,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: AppColors.card,
+                                                  fontFeatures: [
+                                                    FontFeature.tabularFigures()
+                                                  ],
+                                                ),
+                                              ),
+                                            )
+                                          : null,
                                       onTap: () {
                                         _tabs.animateTo(i);
                                         Navigator.of(ctx).pop();
@@ -536,7 +599,16 @@ class _OperationsScreenState extends ConsumerState<OperationsScreen>
               for (final tab in _availableTabs)
                 switch (tab) {
                   OperationsTab.dashboard => const AdminDashboardPanel(),
-                  OperationsTab.orders => _OrdersPanel(activeOnly: !_isAdmin),
+                  OperationsTab.orders => _OrdersPanel(
+                      activeOnly: !_isAdmin,
+                      onStatusUpdated: (orderId, status) {
+                        if (!_showMillie) return;
+                        _millieEvents.value = MillieCatEvent(
+                          line: 'Order #$orderId → $status. Keep the ovens moving.',
+                          celebrate: status == 'Completed',
+                        );
+                      },
+                    ),
                   OperationsTab.menu => const _MenuPanel(),
                   OperationsTab.inventory => const AdminInventoryPanel(),
                   OperationsTab.vouchers => const AdminVoucherPanel(),
@@ -578,9 +650,13 @@ const _staffOrderStatuses = [
 ];
 
 class _OrdersPanel extends ConsumerStatefulWidget {
-  const _OrdersPanel({required this.activeOnly});
+  const _OrdersPanel({
+    required this.activeOnly,
+    this.onStatusUpdated,
+  });
 
   final bool activeOnly;
+  final void Function(int orderId, String status)? onStatusUpdated;
 
   @override
   ConsumerState<_OrdersPanel> createState() => _OrdersPanelState();
@@ -651,6 +727,7 @@ class _OrdersPanelState extends ConsumerState<_OrdersPanel> {
     if (service == null) return;
     try {
       await service.updateOrderStatus(order.id, status);
+      widget.onStatusUpdated?.call(order.id, status);
       if (mounted) {
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
@@ -896,78 +973,173 @@ class _OrderAdminCard extends StatelessWidget {
   final ValueChanged<String> onStatusChanged;
   final VoidCallback onInspect;
 
+  (String nextStatus, String ctaLabel, IconData ctaIcon)? _nextAction() {
+    final isPickup = order.fulfillmentMethod == 'pickup';
+    final candidate = switch (order.status) {
+      'Pending' => ('Received', 'Confirm order', Icons.check_circle_outline),
+      'Received' => ('Preparing', 'Start baking', Icons.local_fire_department_outlined),
+      'Preparing' => ('Ready', 'Mark ready', Icons.inventory_outlined),
+      'Ready' => isPickup
+          ? ('Completed', 'Mark picked up', Icons.task_alt_rounded)
+          : ('Out for delivery', 'Send out', Icons.delivery_dining_outlined),
+      'Out for delivery' => ('Completed', 'Mark delivered', Icons.task_alt_rounded),
+      _ => null,
+    };
+    if (candidate == null || !availableStatuses.contains(candidate.$1)) {
+      return null;
+    }
+    return candidate;
+  }
+
   @override
-  Widget build(BuildContext context) => Card(
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: AppSpacing.md,
-                runSpacing: AppSpacing.md,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Wrap(
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: AppSpacing.sm,
-                        children: [
-                          Text('Order #${order.id}',
-                              style: Theme.of(context).textTheme.titleMedium),
-                          if (order.isGuest)
-                            const Chip(
-                              visualDensity: VisualDensity.compact,
-                              label: Text('Guest'),
-                            ),
-                        ],
+  Widget build(BuildContext context) {
+    final next = _nextAction();
+    final isPending = order.status == 'Pending';
+    final visibleItems = order.items.take(4).toList();
+    final extraCount = order.items.length - visibleItems.length;
+
+    return Card(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        side: BorderSide(
+          color: isPending
+              ? AppColors.gold.withValues(alpha: 0.65)
+              : AppColors.line,
+          width: isPending ? 1.2 : 1,
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: AppSpacing.md,
+              runSpacing: AppSpacing.sm,
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: AppSpacing.sm,
+                      children: [
+                        Text(
+                          'Order #${order.id}',
+                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures()
+                                ],
+                              ),
+                        ),
+                        if (order.isGuest)
+                          const Chip(
+                            visualDensity: VisualDensity.compact,
+                            label: Text('Guest'),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${order.customerName} · ${order.fulfillmentMethod == 'pickup' ? 'Pickup' : 'Delivery'} · ${DateFormat('MMM d, yyyy · h:mm a').format(order.createdAt.toLocal())}',
+                      style: AppText.muted.copyWith(fontSize: 12.5),
+                    ),
+                  ],
+                ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    StatusPill(order.status),
+                    const SizedBox(width: AppSpacing.md),
+                    Text(
+                      _money(order.total),
+                      style: AppText.price.copyWith(
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
-                      Text(
-                        '${order.customerName} · ${order.fulfillmentMethod == 'pickup' ? 'Pickup' : 'Delivery'} · ${DateFormat('MMM d, yyyy · h:mm a').format(order.createdAt.toLocal())}',
-                        style: AppText.muted,
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
+            // Item pills — scannable at a glance
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final item in visibleItems)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.background,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: AppColors.line),
+                    ),
+                    child: Text(
+                      '${item.quantity}× ${item.name}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        color: AppColors.text,
                       ),
-                    ],
+                    ),
                   ),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      StatusPill(order.status),
-                      const SizedBox(width: AppSpacing.md),
-                      Text(_money(order.total), style: AppText.price),
-                    ],
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.md),
-              Text(
-                order.items
-                    .map((item) => '${item.quantity} × ${item.name}')
-                    .join('  ·  '),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-              const SizedBox(height: AppSpacing.md),
-              Wrap(
-                spacing: AppSpacing.md,
-                runSpacing: AppSpacing.sm,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  OutlinedButton.icon(
-                    onPressed: onInspect,
-                    icon: const Icon(Icons.visibility_outlined),
-                    label: const Text('Details'),
-                  ),
-                  SizedBox(
-                    width: 200,
-                    child: DropdownButtonFormField<String>(
-                      initialValue: order.status,
-                      decoration: const InputDecoration(
-                        labelText: 'Update status',
-                        isDense: true,
+                if (extraCount > 0)
+                  InkWell(
+                    onTap: onInspect,
+                    borderRadius: BorderRadius.circular(8),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
                       ),
+                      decoration: BoxDecoration(
+                        color: AppColors.accent.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        '+$extraCount more',
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.accent,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Wrap(
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (next != null)
+                  FilledButton.icon(
+                    onPressed: () => onStatusChanged(next.$1),
+                    icon: Icon(next.$3, size: 18),
+                    label: Text(next.$2),
+                  ),
+                OutlinedButton.icon(
+                  onPressed: onInspect,
+                  icon: const Icon(Icons.visibility_outlined, size: 18),
+                  label: const Text('Details'),
+                ),
+                SizedBox(
+                  width: 190,
+                  child: DropdownButtonFormField<String>(
+                    initialValue: order.status,
+                    decoration: const InputDecoration(
+                      labelText: 'Change status',
+                      isDense: true,
+                    ),
                       items: availableStatuses
                           .map((status) => DropdownMenuItem(
                                 value: status,
@@ -987,6 +1159,7 @@ class _OrderAdminCard extends StatelessWidget {
           ),
         ),
       );
+  }
 }
 
 class _StockPanel extends ConsumerStatefulWidget {
