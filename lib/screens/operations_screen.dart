@@ -130,141 +130,195 @@ class _OperationsScreenState extends ConsumerState<OperationsScreen>
               icon: Icon(Icons.inventory_2_outlined, size: 20), text: 'Stock');
       }
     }).toList();
+    final horizontalPad = isCompact ? AppSpacing.md : AppSpacing.lg;
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        automaticallyImplyLeading: false,
-        backgroundColor: AppColors.card,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        titleSpacing: isCompact ? AppSpacing.md : AppSpacing.lg,
-        title: Row(
-          children: [
-            Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                color: AppColors.accent.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: const Icon(
-                Icons.bakery_dining_outlined,
-                color: AppColors.accent,
-                size: 20,
-              ),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Flexible(
-              child: Text(
-                'Bakery Operations',
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      fontSize: isCompact ? 18 : 22,
+      appBar: PreferredSize(
+        preferredSize: const Size.fromHeight(124),
+        child: Material(
+          color: AppColors.card,
+          child: SafeArea(
+            bottom: false,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Top bar row — locked to the exact 1120px grid of the cards below
+                SizedBox(
+                  height: 60,
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 1120),
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(horizontal: horizontalPad),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 34,
+                              height: 34,
+                              decoration: BoxDecoration(
+                                color: AppColors.accent.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: const Icon(
+                                Icons.bakery_dining_outlined,
+                                color: AppColors.accent,
+                                size: 20,
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
+                            Flexible(
+                              child: Text(
+                                'Bakery Operations',
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .titleLarge
+                                    ?.copyWith(
+                                      fontSize: isCompact ? 18 : 22,
+                                    ),
+                              ),
+                            ),
+                            if (!isCompact) ...[
+                              const SizedBox(width: AppSpacing.sm),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.accent.withValues(alpha: 0.1),
+                                  borderRadius: BorderRadius.circular(999),
+                                  border: Border.all(
+                                    color:
+                                        AppColors.accent.withValues(alpha: 0.25),
+                                  ),
+                                ),
+                                child: Text(
+                                  userName != null &&
+                                          userName.isNotEmpty &&
+                                          userName.toLowerCase() !=
+                                              roleLabel.toLowerCase()
+                                      ? '$roleLabel · $userName'
+                                      : roleLabel,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.accent,
+                                  ),
+                                ),
+                              ),
+                            ],
+                            const Spacer(),
+                            IconButton(
+                              tooltip: _showMillie
+                                  ? 'Hide Millie'
+                                  : 'Summon Millie',
+                              constraints: const BoxConstraints(
+                                minWidth: 44,
+                                minHeight: 44,
+                              ),
+                              onPressed: () =>
+                                  setState(() => _showMillie = !_showMillie),
+                              icon: Icon(
+                                _showMillie ? Icons.pets : Icons.pets_outlined,
+                                size: 20,
+                                color: _showMillie
+                                    ? AppColors.accent
+                                    : AppColors.muted,
+                              ),
+                            ),
+                            if (isCompact)
+                              IconButton(
+                                tooltip: 'View storefront',
+                                constraints: const BoxConstraints(
+                                  minWidth: 44,
+                                  minHeight: 44,
+                                ),
+                                onPressed: () => context.go('/'),
+                                icon: const Icon(Icons.storefront_outlined),
+                              )
+                            else
+                              OutlinedButton.icon(
+                                onPressed: () => context.go('/'),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: AppColors.text,
+                                  side: const BorderSide(color: AppColors.line),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 10,
+                                  ),
+                                  shape: const StadiumBorder(),
+                                ),
+                                icon: const Icon(
+                                  Icons.storefront_outlined,
+                                  size: 18,
+                                ),
+                                label: const Text('Storefront'),
+                              ),
+                            const SizedBox(width: AppSpacing.xs),
+                            IconButton(
+                              tooltip: 'Sign out',
+                              constraints: const BoxConstraints(
+                                minWidth: 44,
+                                minHeight: 44,
+                              ),
+                              onPressed: () async {
+                                await ref
+                                    .read(authControllerProvider.notifier)
+                                    .signOut();
+                                if (context.mounted) context.go('/');
+                              },
+                              icon: const Icon(Icons.logout_rounded, size: 20),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
-              ),
-            ),
-            if (!isCompact) ...[
-              const SizedBox(width: AppSpacing.sm),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.accent.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(
-                    color: AppColors.accent.withValues(alpha: 0.25),
                   ),
                 ),
-                child: Text(
-                  userName != null &&
-                          userName.isNotEmpty &&
-                          userName.toLowerCase() != roleLabel.toLowerCase()
-                      ? '$roleLabel · $userName'
-                      : roleLabel,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.accent,
+                // TabBar row — full-bleed hairline borders, tabs aligned to 1120px grid
+                Container(
+                  height: 64,
+                  decoration: const BoxDecoration(
+                    border: Border(
+                      top: BorderSide(color: AppColors.line),
+                      bottom: BorderSide(color: AppColors.line),
+                    ),
+                  ),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 1120),
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: isCompact ? 0 : AppSpacing.sm,
+                        ),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: TabBar(
+                            controller: _tabs,
+                            isScrollable: true,
+                            tabAlignment: TabAlignment.start,
+                            indicatorColor: AppColors.accent,
+                            indicatorWeight: 2.5,
+                            labelColor: AppColors.text,
+                            unselectedLabelColor: AppColors.muted,
+                            dividerColor: Colors.transparent,
+                            labelStyle: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                            unselectedLabelStyle: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                            ),
+                            tabs: tabNames,
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ],
-          ],
-        ),
-        actions: [
-          IconButton(
-            tooltip: _showMillie ? 'Hide Millie' : 'Summon Millie',
-            constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-            onPressed: () => setState(() => _showMillie = !_showMillie),
-            icon: Icon(
-              _showMillie ? Icons.pets : Icons.pets_outlined,
-              size: 20,
-              color: _showMillie ? AppColors.accent : AppColors.muted,
-            ),
-          ),
-          if (isCompact)
-            IconButton(
-              tooltip: 'View storefront',
-              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-              onPressed: () => context.go('/'),
-              icon: const Icon(Icons.storefront_outlined),
-            )
-          else
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: OutlinedButton.icon(
-                onPressed: () => context.go('/'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.text,
-                  side: const BorderSide(color: AppColors.line),
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  shape: const StadiumBorder(),
-                ),
-                icon: const Icon(Icons.storefront_outlined, size: 18),
-                label: const Text('Storefront'),
-              ),
-            ),
-          const SizedBox(width: AppSpacing.xs),
-          IconButton(
-            tooltip: 'Sign out',
-            constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-            onPressed: () async {
-              await ref.read(authControllerProvider.notifier).signOut();
-              if (context.mounted) context.go('/');
-            },
-            icon: const Icon(Icons.logout_rounded, size: 20),
-          ),
-          SizedBox(width: isCompact ? AppSpacing.xs : AppSpacing.md),
-        ],
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(64),
-          child: Container(
-            decoration: const BoxDecoration(
-              border: Border(
-                top: BorderSide(color: AppColors.line),
-                bottom: BorderSide(color: AppColors.line),
-              ),
-            ),
-            child: TabBar(
-              controller: _tabs,
-              isScrollable: true,
-              tabAlignment: TabAlignment.start,
-              indicatorColor: AppColors.accent,
-              indicatorWeight: 2.5,
-              labelColor: AppColors.text,
-              unselectedLabelColor: AppColors.muted,
-              dividerColor: Colors.transparent,
-              labelStyle: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-              ),
-              unselectedLabelStyle: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-              ),
-              tabs: tabNames,
+              ],
             ),
           ),
         ),
