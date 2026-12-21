@@ -17,7 +17,19 @@ class CustomerOrdersScreen extends ConsumerStatefulWidget {
       _CustomerOrdersScreenState();
 }
 
+enum _OrdersFilter { all, active, past }
+
 class _CustomerOrdersScreenState extends ConsumerState<CustomerOrdersScreen> {
+  _OrdersFilter _filter = _OrdersFilter.all;
+
+  static bool _isPastOrder(BakeryOrder order) {
+    final lower = order.status.trim().toLowerCase();
+    return lower.contains('complete') ||
+        lower.contains('deliver') ||
+        lower.contains('picked') ||
+        lower.contains('cancel');
+  }
+
   @override
   Widget build(BuildContext context) {
     final userId = ref.watch(authControllerProvider).user?.id;
@@ -31,6 +43,7 @@ class _CustomerOrdersScreenState extends ConsumerState<CustomerOrdersScreen> {
       appBar: AppBar(
         leading: IconButton(
           tooltip: 'Back to menu',
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
           onPressed: () => context.go('/'),
           icon: const Icon(Icons.arrow_back),
         ),
@@ -38,6 +51,7 @@ class _CustomerOrdersScreenState extends ConsumerState<CustomerOrdersScreen> {
         actions: [
           IconButton(
             tooltip: 'Refresh orders',
+            constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
             onPressed: () => _refreshOrders(userId),
             icon: const Icon(Icons.refresh),
           ),
@@ -52,24 +66,107 @@ class _CustomerOrdersScreenState extends ConsumerState<CustomerOrdersScreen> {
             message: friendlyServiceError(error),
             action: () => _refreshOrders(userId),
           ),
-          data: (orders) => orders.isEmpty
-              ? _MessageState(
-                  icon: Icons.bakery_dining_outlined,
-                  message: 'No orders just yet. Your next favorite is waiting.',
-                  action: () => context.go('/'),
-                  actionLabel: 'Browse the menu',
-                )
-              : RefreshIndicator(
-                  onRefresh: () => _refreshOrders(userId),
-                  child: ListView.separated(
-                    padding: const EdgeInsets.symmetric(vertical: 24),
-                    itemCount: orders.length,
-                    separatorBuilder: (_, __) =>
-                        const SizedBox(height: AppSpacing.md),
-                    itemBuilder: (context, index) =>
-                        _OrderCard(order: orders[index]),
+          data: (orders) {
+            if (orders.isEmpty) {
+              return _MessageState(
+                icon: Icons.bakery_dining_outlined,
+                message: 'No orders just yet. Your next favorite is waiting.',
+                action: () => context.go('/'),
+                actionLabel: 'Browse the menu',
+              );
+            }
+            final activeOrders =
+                orders.where((o) => !_isPastOrder(o)).toList();
+            final pastOrders = orders.where(_isPastOrder).toList();
+            final visible = switch (_filter) {
+              _OrdersFilter.all => orders,
+              _OrdersFilter.active => activeOrders,
+              _OrdersFilter.past => pastOrders,
+            };
+
+            return RefreshIndicator(
+              onRefresh: () => _refreshOrders(userId),
+              child: ListView(
+                padding: const EdgeInsets.symmetric(vertical: 20),
+                children: [
+                  // Filter pills: All / Active (Now) / Past (Before)
+                  Wrap(
+                    spacing: AppSpacing.sm,
+                    runSpacing: AppSpacing.sm,
+                    children: [
+                      _OrderFilterPill(
+                        label: 'All',
+                        count: orders.length,
+                        selected: _filter == _OrdersFilter.all,
+                        onTap: () =>
+                            setState(() => _filter = _OrdersFilter.all),
+                      ),
+                      _OrderFilterPill(
+                        label: 'Active now',
+                        count: activeOrders.length,
+                        highlight: activeOrders.isNotEmpty,
+                        selected: _filter == _OrdersFilter.active,
+                        onTap: () =>
+                            setState(() => _filter = _OrdersFilter.active),
+                      ),
+                      _OrderFilterPill(
+                        label: 'Past orders',
+                        count: pastOrders.length,
+                        selected: _filter == _OrdersFilter.past,
+                        onTap: () =>
+                            setState(() => _filter = _OrdersFilter.past),
+                      ),
+                    ],
                   ),
-                ),
+                  const SizedBox(height: AppSpacing.lg),
+                  if (visible.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 48),
+                      child: Center(
+                        child: Text(
+                          _filter == _OrdersFilter.active
+                              ? 'No active orders right now.'
+                              : 'No past orders yet.',
+                          style: AppText.muted,
+                        ),
+                      ),
+                    )
+                  else if (_filter == _OrdersFilter.all) ...[
+                    if (activeOrders.isNotEmpty) ...[
+                      _OrdersSectionLabel(
+                        title: 'In Progress',
+                        count: activeOrders.length,
+                        accent: true,
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      for (final order in activeOrders) ...[
+                        _OrderCard(order: order),
+                        const SizedBox(height: AppSpacing.md),
+                      ],
+                    ],
+                    if (pastOrders.isNotEmpty) ...[
+                      if (activeOrders.isNotEmpty)
+                        const SizedBox(height: AppSpacing.sm),
+                      _OrdersSectionLabel(
+                        title: 'Past Orders',
+                        count: pastOrders.length,
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      for (final order in pastOrders) ...[
+                        _OrderCard(order: order),
+                        const SizedBox(height: AppSpacing.md),
+                      ],
+                    ],
+                  ] else ...[
+                    for (final order in visible) ...[
+                      _OrderCard(order: order),
+                      const SizedBox(height: AppSpacing.md),
+                    ],
+                  ],
+                ],
+              ),
+            );
+          },
         ),
       ),
     );
@@ -87,6 +184,132 @@ class _CustomerOrdersScreenState extends ConsumerState<CustomerOrdersScreen> {
         );
       }
     }
+  }
+}
+
+class _OrderFilterPill extends StatelessWidget {
+  const _OrderFilterPill({
+    required this.label,
+    required this.count,
+    required this.selected,
+    required this.onTap,
+    this.highlight = false,
+  });
+
+  final String label;
+  final int count;
+  final bool selected;
+  final VoidCallback onTap;
+  final bool highlight;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: '$label ($count)',
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(999),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: BoxDecoration(
+            color: selected
+                ? AppColors.accent
+                : AppColors.card,
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+              color: selected ? AppColors.accent : AppColors.line,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: selected ? AppColors.card : AppColors.text,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                decoration: BoxDecoration(
+                  color: selected
+                      ? AppColors.card.withValues(alpha: 0.22)
+                      : highlight
+                          ? const Color(0xFFB45309).withValues(alpha: 0.14)
+                          : AppColors.line.withValues(alpha: 0.45),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  '$count',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: selected
+                        ? AppColors.card
+                        : highlight
+                            ? const Color(0xFF9A5B13)
+                            : AppColors.muted,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _OrdersSectionLabel extends StatelessWidget {
+  const _OrdersSectionLabel({
+    required this.title,
+    required this.count,
+    this.accent = false,
+  });
+
+  final String title;
+  final int count;
+  final bool accent;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        if (accent) ...[
+          Container(
+            width: 8,
+            height: 8,
+            decoration: const BoxDecoration(
+              color: Color(0xFFB45309),
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 8),
+        ],
+        Text(
+          title,
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+        ),
+        const SizedBox(width: 8),
+        Text(
+          '$count',
+          style: AppText.muted.copyWith(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+      ],
+    );
   }
 }
 
@@ -223,6 +446,7 @@ class _OrderProgressTracker extends StatelessWidget {
     if (lower.contains('ready') || lower.contains('out for')) return 2;
     if (lower.contains('bak') ||
         lower.contains('prepar') ||
+        lower.contains('receiv') ||
         lower.contains('confirm') ||
         lower.contains('process')) {
       return 1;

@@ -669,6 +669,13 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
               onPressed: _openSearch,
               icon: Icon(_searchOpen ? Icons.close : Icons.search),
             ),
+          if (auth.isAuthenticated && auth.isCustomer)
+            IconButton(
+              tooltip: 'My Orders',
+              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+              onPressed: () => context.push('/orders'),
+              icon: const Icon(Icons.receipt_long_outlined),
+            ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 2),
             child: ValueListenableBuilder<int>(
