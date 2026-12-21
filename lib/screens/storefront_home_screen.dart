@@ -575,12 +575,25 @@ class _StorefrontHomeScreenState extends ConsumerState<StorefrontHomeScreen> {
     }
     if (items.isEmpty && customBoxes.isEmpty) return;
 
+    final snapshotItems = <Map<String, dynamic>>[];
+    for (final entry in _cart.entries) {
+      final product =
+          _customBoxProducts[entry.key] ?? _productFor(entry.key);
+      snapshotItems.add({
+        'product_name': product.name,
+        'quantity': entry.value,
+        'price': product.price,
+        'line_total': product.price * entry.value,
+      });
+    }
+
     final placedOrderId = await showDialog<int>(
       context: context,
       builder: (context) => _CheckoutDialog(
         service: service,
         items: items,
         customBoxes: customBoxes,
+        snapshotItems: snapshotItems,
         subtotal: _subtotal,
         onPlaced: () {
           _cart.clear();
@@ -3087,6 +3100,7 @@ class _CheckoutDialog extends ConsumerStatefulWidget {
     required this.service,
     required this.items,
     required this.customBoxes,
+    required this.snapshotItems,
     required this.subtotal,
     required this.onPlaced,
   });
@@ -3094,6 +3108,7 @@ class _CheckoutDialog extends ConsumerStatefulWidget {
   final BakeryService service;
   final List<Map<String, dynamic>> items;
   final List<Map<String, dynamic>> customBoxes;
+  final List<Map<String, dynamic>> snapshotItems;
   final double subtotal;
   final VoidCallback onPlaced;
 
@@ -3259,22 +3274,7 @@ class _CheckoutDialogState extends ConsumerState<_CheckoutDialog> {
           customerAddress: _address.text.trim(),
           deliveryDate: DateFormat('yyyy-MM-dd').format(_deliveryDate),
           deliveryTime: _deliveryTime,
-          items: [
-            for (final item in widget.items)
-              {
-                'product_name': 'Item #${item['product_id']}',
-                'quantity': item['qty'] ?? 1,
-                'price': 0,
-                'line_total': 0,
-              },
-            for (final box in widget.customBoxes)
-              {
-                'product_name': '${box['box_size']}-pc Custom Cookie Box',
-                'quantity': 1,
-                'price': 0,
-                'line_total': 0,
-              },
-          ],
+          items: widget.snapshotItems,
         );
       }
       widget.onPlaced();
